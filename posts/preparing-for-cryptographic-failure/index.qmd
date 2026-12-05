@@ -1,0 +1,537 @@
+---
+title: "Preparing for Cryptographic Failure"
+subtitle: "A CISO field guide to elliptic-curve exposure, AI-assisted cryptanalysis, post-quantum migration and renewable digital trust"
+description: "An evidence-based operational guide to cryptographic exposure across certificates, enterprise identity, VPNs, SSH, cloud services and industrial infrastructure in light of AI-assisted cryptanalysis, with migration priorities and acceptance tests."
+abstract: |
+  The December 2026 announcements by public authorities, browser vendors and AI developers create an immediate need to reassess cryptographic dependencies. Chrome and Edge have announced the withdrawal of trust in public TLS certification paths containing P-256 certification authority keys on March 15, 2027. Meanwhile, OpenSSH upstream has changed its default key generation from Ed25519 to ECDSA P-384, and reporting on December 5 attributes independent discoveries of cryptographic weaknesses to Anthropic and OpenAI. These developments broaden the operational scope beyond P-256 without establishing a publicly reproducible attack against any particular deployed curve. Organizations must distinguish confirmed policy, precautionary implementation changes, disclosed research findings and demonstrated compromise.
+
+  This guide translates the framework of renewable digital trust into a practical programme for CISOs. It identifies direct and indirect exposure across WebPKI, private PKI, Kerberos, IPsec, SSH, identity federation, passkeys, DNSSEC, software provenance, stored data and embedded trust anchors; compares documented certification authority alternatives; and provides discovery procedures, migration decisions, acceptance tests and a 90-day action plan. Its central recommendation is to combine immediate, evidence-based remediation with the capacity to perform subsequent trustworthy cryptographic transitions.
+date: "2026-12-05"
+date-modified: "2026-12-05"
+categories: [cybersecurity, cryptography, enterprise risk management, quantum computing, report, software systems, 🇬🇧]
+difficulty: "intermediate"
+audiences: analyst, executive, practitioner, security architect, technical specialist
+image: "cryptographic-collapse.png"
+---
+
+## Executive briefing: what needs to change now
+
+A certificate can remain within its validity period, a VPN can continue to negotiate successfully, and a digital signature can pass every verification step even when the security assumptions or acceptance policies on which those operations depend have changed. The immediate task for the CISO is therefore not to predict the next mathematical discovery, but to determine which security properties depend upon each mechanism, who can replace it, and how much time is available to complete a trustworthy transition.
+
+This guide applies the architecture of renewable digital trust developed in *The End of Cryptographic Certainty* and the risk taxonomy of *When Digital Trust Expires*: delayed decryption, delayed forgery, abuse of long-lived trust anchors and retroactive supply-chain compromise.[^preparing-for-cryptographic-failure-end-certainty][^preparing-for-cryptographic-failure-trust-expires] It deliberately separates confirmed policy changes from hypothetical cryptanalytic failures and from evidence of actual organizational compromise. The events of December 2–5, 2026 make this distinction particularly consequential: a vendor can change a default in response to uncertainty long before the underlying mathematics becomes publicly examinable. A CISO need not wait for a complete cryptanalytic explanation to begin reversible risk reduction, but must not mistake that precaution for a demonstrated break.
+
+::: {.callout-important title="Decisions to take this week"}
+
+- Identify every public HTTPS certification path containing a P-256 CA key and secure a replacement path before **March 15, 2027**.
+- Inventory P-256 and other relevant elliptic-curve dependencies outside the web, explicitly including standalone Ed25519 signatures, X25519 key agreement and the use of these primitives inside hybrid constructions. Prioritize high-authority identity, signing, VPN, DNS, SSH and firmware dependencies. Qualify P-384 or an appropriate RSA alternative where conventional migration is necessary; do not describe either as post-quantum protection.
+- Review SSH key-generation automation and existing host, user, service and CA credentials. Treat the upstream switch to P-384 as a reason to qualify a replacement profile, not as evidence that Ed25519 has been broken or that a released package has already changed.
+- Accelerate hybrid post-quantum key establishment for long-lived confidential information, and run a separate authentication migration programme.
+- Begin a private-PKI post-quantum pilot, assess protocol and hardware limitations, and establish recovery authority that does not depend exclusively upon the mechanisms it may need to replace.
+- Keep an explicit register of unresolved dependencies, supplier constraints and irreversible historical exposure. Do not equate algorithm support with enforced protection.
+:::
+
+## What the official announcements establish
+
+The three browser vendors have published related but distinct responses, while public authorities, technology companies and OpenSSH upstream have taken actions of different evidentiary significance. @tbl-preparing-for-cryptographic-failure-browser-policies summarizes the resulting operational picture as examined on December 5, 2026.
+
+| Institution | Confirmed public position | CISO decision |
+|---|---|---|
+| Chrome — December 3 | Intends to withdraw default trust in public TLS certification paths with a P-256 CA key on March 15, 2027; encourages moving server keys away from P-256 and adopting `X25519MLKEM768`. | Establish a replacement path; separately migrate server keys and key establishment. |
+| Microsoft Edge — December 4 | Announces March 15, 2027 distrust of site certificates chaining to P-256 CA keys; recommends hybrid ML-KEM key agreement. | Include Edge in compatibility and enforcement testing; do not extrapolate browser policy to every Windows service. |
+| Mozilla — December 3 | Continues to prefer `X25519MLKEM768`; plans to prefer P-384 over X25519 and P-256 where hybrid is unavailable; evaluates stronger conventional authentication versus direct PQ migration. | Qualify both hybrid and conventional fallback profiles. No identical Firefox CA deadline is established by the statement examined. |
+| NIST — December 3 | Reaffirms confidence in its existing PQ standards and announces a more aggressive forthcoming retirement timeline for quantum-vulnerable encryption standards. | Continue PQ migration; monitor the revised guidance rather than inventing a deadline. |
+| NSA — December 2 | Advises immediate acceleration of PQ migration for National Security Systems (NSS). | Review applicability to contracts and risk; distinguish NSS requirements from general enterprise policy. |
+| ONCD, NSA and CISA — December 2 | Acknowledge privately disclosed findings affecting cryptography in use; assess the recent advances as not presenting an immediate widespread threat. | Initiate precautionary exposure assessment without assuming a named primitive has failed. |
+| Joint industry statement — December 2 | Supports accelerated adoption of NIST PQ standards. | Seek concrete migration schedules and tested replacement profiles from suppliers. |
+| OpenSSH upstream — December 3 source revision, visible December 5 | Changes default generated key from Ed25519 to ECDSA P-384, and default ECDSA size from 256 to 384 bits. | Expand SSH inventory to Ed25519; distinguish the development branch from installed packages and runtime acceptance policies. |
+| Anthropic and OpenAI — December 5, as reported by Axios | Independent discoveries of mathematical weaknesses affecting some internet cryptography are attributed to the two companies; technical details are not established by the reporting examined. | Accelerate evidence-led assessment; do not assign an attack, cost or compromise status to a particular curve. |
+
+: Public announcements, an upstream implementation change and attributed contemporary reporting, together with the actions they justify.[^preparing-for-cryptographic-failure-chrome][^preparing-for-cryptographic-failure-edge][^preparing-for-cryptographic-failure-mozilla][^preparing-for-cryptographic-failure-nist-statement][^preparing-for-cryptographic-failure-nsa][^preparing-for-cryptographic-failure-us-joint-statement][^preparing-for-cryptographic-failure-industry-joint-statement][^preparing-for-cryptographic-failure-openssh-default-commit][^preparing-for-cryptographic-failure-december-five-statement] {#tbl-preparing-for-cryptographic-failure-browser-policies}
+
+### AI-assisted cryptanalysis changes the planning horizon
+
+The December 2 joint statement by the Office of the National Cyber Director, NSA and CISA acknowledges that frontier AI companies have privately communicated discoveries bearing on the security of deployed cryptography. The agencies simultaneously assess the developments as not constituting an immediate widespread threat. The industry statement issued that day supports accelerated migration to NIST's standardized post-quantum algorithms. On December 5, reporting by Axios attributed independent discoveries of mathematical weaknesses in some of the cryptography securing the internet to Anthropic and OpenAI.[^preparing-for-cryptographic-failure-us-joint-statement][^preparing-for-cryptographic-failure-industry-joint-statement][^preparing-for-cryptographic-failure-december-five-statement] The latter attribution narrows the uncertainty over who has made discoveries, but does not, on the evidence accessible for this article, resolve which mathematical problems, parameters or deployed protocols are affected. Independence of discovery, as reported, is not the same as independent public verification of a technical result, nor does it establish that the discoveries were identical.
+
+This should be kept separate from Anthropic's November 30 publication of four papers on lattice cryptography. The UK National Cyber Security Centre's December 1 assessment distinguishes those theoretical quantum advances from a practical attack against deployed ML-KEM or ML-DSA.[^preparing-for-cryptographic-failure-ncsc-lattices] The two episodes cannot be collapsed into a claim that either conventional cryptography or its standardized post-quantum replacements have already failed. They nevertheless expose a common structural risk: the rate of discovery of cryptanalytic methods may change independently of the development of quantum hardware. AI can contribute to the discovery of an algorithm without being the machine required to execute that algorithm at operationally relevant scales.
+
+For an organization, the relevant interval is the time between a material change in a security assumption and the completion of a trustworthy replacement. A migration whose implementation, supplier qualification and independent recovery require several years is exposed to discoveries that arise within that interval, regardless of whether their origin is human mathematical research, AI-assisted research or advances in physical computing. If the time needed to replace a dependency exceeds the time available before the relevant attack becomes feasible or a relying party rejects the mechanism, the organization cannot recover the lost margin merely by increasing the speed of its eventual decision. The prudent response is to reduce migration lead time now, while preserving alternatives based on materially different mathematical assumptions.
+
+### What cannot be inferred from these announcements
+
+The Chrome and Edge measures establish a priority for particular certificate-authority keys; they do not establish that only the P-256 curve is vulnerable, that a practical attack is available, or that unlisted mathematical constructions are secure. The absence of P-384, P-521, RSA, Ed25519 or secp256k1 from a retirement policy is not a cryptanalytic result. Mozilla's intended preference for P-384 and the OpenSSH move away from default Ed25519 key generation are likewise operational choices, not proofs of the comparative hardness of every affected curve. Their convergence warrants widening the inventory beyond P-256, but neither establishes that all approximately 256-bit elliptic curves share a newly discovered weakness. A common response may reflect shared information, shared standards or precaution under uncertainty; multiple decisions cannot be counted as independent mathematical confirmations.
+
+P-256 (`secp256r1` or `prime256v1`), P-384 and P-521 are different standardized elliptic curves. Their numbers identify the prime-field bit lengths, not security strengths. P-384 offers a larger conventional generic attack margin than P-256; it does not remove dependence upon the elliptic-curve discrete logarithm problem (ECDLP). Ed25519 and X25519 use related Curve25519 mathematics for different functions (signatures and key agreement), while secp256k1 is a different elliptic curve used in blockchain ecosystems. Their algebraic differences make the applicability of a curve-specific attack an empirical and mathematical question, not a conclusion that can be drawn from browser policy. The relevant NIST designation is P-521, not P-512.[^preparing-for-cryptographic-failure-ecc][^preparing-for-cryptographic-failure-tls]
+
+Although TLS 1.3 specifies Ed25519 as a signature scheme, the CA/Browser Forum's publicly trusted TLS certificate requirements constrain eligible public keys differently. A signature scheme defined by TLS is not necessarily a permitted public WebPKI certificate type. Thus the absence of Ed25519 or secp256k1 from a CA retirement announcement is not evidence in their favour. Nor does an RSA-4096 certificate provide protection equivalent to P-384 against generic classical attacks: their security estimates use different mathematical models.[^preparing-for-cryptographic-failure-br][^preparing-for-cryptographic-failure-strength]
+
+## What is affected — and under which conditions?
+
+A useful inventory begins with the attack's applicability rather than the algorithm's marketing label. @fig-preparing-for-cryptographic-failure-scenario-exposure illustrates four **hypothetical** failure models: practical key recovery restricted to P-256; a broad classical ECDLP attack covering the listed elliptic curves; practical RSA factorization at the deployed modulus sizes; and sufficiently capable quantum execution of Shor's algorithm. A signature-only weakness would have a narrower scope than key recovery, while an implementation defect could affect several otherwise unrelated mathematical mechanisms.
+
+![Conditional mathematical exposure under four distinct attack scenarios. DIRECT denotes a dependency of the primitive under the stipulated scenario; NO DIRECT does not assert overall security; SEPARATE requires independent assessment of symmetric and hash-based protection.](figures/scenario-exposure.svg){#fig-preparing-for-cryptographic-failure-scenario-exposure fig-align="center" width="100%"}
+
+The matrix is a dependency classification, not a forecast of attack probability. The P-256-only scenario remains deliberately narrow; it is not intended to represent the full scope of the December disclosures. An intermediate scenario affecting P-256 and Curve25519-based mechanisms but not larger curves should also be evaluated where relevant, without claiming that this is the attack actually discovered. In that scenario, the corresponding standalone signature and key-agreement dependencies would require reassessment according to the particular security property affected. For instance, a practical attack restricted to P-256 need not apply to P-384 or Ed25519, whereas a general ECDLP breakthrough may affect all of them at different concrete costs. Shor's quantum algorithms affect conventional RSA, finite-field Diffie–Hellman and elliptic-curve constructions; symmetric primitives and hash functions require a different assessment of quantum search, key entropy and their particular security properties. NIST's standardized ML-KEM, ML-DSA and SLH-DSA are not direct targets of those factoring and discrete-logarithm algorithms, but their continued adequacy remains conditional.[^preparing-for-cryptographic-failure-pqc-standards]
+
+### The enterprise exposure map
+
+The following inventory map identifies where to look for direct P-256 dependencies and what to do when they are found. No entry establishes that the listed technology is actually vulnerable in a particular deployment. Check the actual implementation, algorithm, key role and relying-party policy.
+
+| Domain / mechanism | What to investigate | Operational response |
+|---|---|---|
+| HTTPS, APIs, QUIC/HTTP3 | CA and leaf keys; ECDHE group; TLS termination at CDN, proxy, origin | Replace affected chains; enforce qualified hybrid key agreement; test each hop |
+| Private PKI, mTLS, LDAPS, RDP gateways | CA hierarchy, server/client certs, trust stores, enrolment and revocation | Introduce qualified replacement hierarchy; test both ends; pilot PQ signatures |
+| Kerberos / AD DS | Symmetric ticket enctypes; PKINIT, KDC certificates, smart-card/key trust | Preserve strong symmetric ticketing; separately assess initial authentication and PKI |
+| IPsec / IKEv2 | IKE key exchange, AUTH signature or PSK, ESP cipher, CHILD_SA rekey | Qualify hybrid exchange or mandatory PPK; replace affected authentication paths |
+| WireGuard | Curve25519 handshake, optional PSK, key provisioning | No direct P-256 dependency in native handshake; include Curve25519 in the broadened assessment and test the PSK contribution separately |
+| SSH and SFTP | Host keys, user/service keys, SSH CA, KEX; Ed25519, ECDSA and composite keys | Upgrade KEX; separately qualify host/user/CA authentication and review key-generation defaults and legacy acceptance |
+| Wi-Fi / 802.1X / NAC | EAP-TLS client/server certificates; RADIUS trust and fragmentation | Re-enrol devices; test actual mutual authentication and packet sizes |
+| Bluetooth device pairing | P-256 in LE Secure Connections and BR/EDR Secure Connections | Identify actual pairing modes; qualify alternatives and hardware replacement without weakening pairing |
+| SMB 3 file services | Session-key provenance, AES signing and encryption, Kerberos or other authentication | Preserve strong symmetric protection; assess identity and transport dependencies |
+| OIDC, JWT/JWS, SAML | IdP signing keys, JWKS, `ES256`, XML signatures, verifier allowlists | Deploy replacement issuer and explicit algorithm policy; retire old acceptance paths |
+| Passkeys / FIDO2 | Credential algorithm, attestation chain, recovery/re-enrolment | Qualify alternatives without reverting to weaker authentication; re-enrol users securely |
+| Smart cards, eID, physical access | Actual card cryptography, reader, issuer CA and update support | Coordinate credential and reader replacement; distinguish card IDs from cryptographic auth |
+| DNSSEC | KSK/ZSK, DS, resolver trust anchors, provider limitations | Coordinate rollover across signing and validation; no unilateral disabling of validation |
+| Email: S/MIME, OpenPGP, DKIM | Recipient key transport, document/signing keys, DKIM RSA or Ed25519 | Separate confidentiality, signing and sender-domain authentication; preserve archives |
+| Code signing and package updates | Code-signing certs, timestamp authorities, repository/update roots | Scope authority; preserve trusted references; establish independent update recovery |
+| Storage / backups / KMS / HSM | AES data keys, wrapping, recovery, passwords and escrow | Protect every key-recovery path; rewrap or re-encrypt where needed |
+| Embedded, OT, IoT, TPM and secure boot | ROM verifier, fuse provisioning, remote command auth, device identity | Assess replaceability now; qualify local admissibility and independent recovery |
+| Digital wallets and blockchain | Actual account signature scheme, smart-contract/passkey validators, custody | Identify secp256k1, Ed25519 and any P-256 dependencies; avoid blanket safety claims |
+
+: Practical discovery scope. Relevant underlying protocol and product documentation is discussed in the following sections. {#tbl-preparing-for-cryptographic-failure-estate}
+
+Where a system has no direct P-256 dependency, there is no justification for replacing it solely because of the P-256 CA policy. Nevertheless, its complete security path may rely on a P-256 identity provider, an underlying TLS connection, a vulnerable update authority or a third-party service. This is why a primitive-level finding must be linked to the protected property and its complete operational dependency graph.
+
+A useful distinction is between the establishment of a secret and authentication of its owner. Recovery of a P-256 ephemeral scalar from a captured ECDHE exchange could expose the corresponding session secrets if no independent contribution protects them. A weakness restricted to certificate signatures does not, by itself, decrypt earlier sessions negotiated using uncompromised ephemeral key agreement. Conversely, TLS 1.2 static RSA key transport can expose previously recorded sessions if the corresponding RSA private key becomes recoverable. Inspect actual negotiation and key roles before estimating historical exposure. The same separation applies to IKE, SSH and other protocols.
+
+Neither native AES-based Kerberos ticket protection nor SMB 3 signing and encryption needs to be retired merely because P-256 CA keys are being retired: SMB 3 uses symmetric algorithms, with security derived from the session key. Assess the authentication path that establishes that key, including any public-key initial authentication, and retain separate controls against weak symmetric keys and legacy protocols.[^preparing-for-cryptographic-failure-smb] Bluetooth LE Secure Connections, by contrast, explicitly uses P-256 in pairing, and BR/EDR Secure Connections also uses P-256. Inventory endpoints and controllers, evaluate the actual pairing history and replacement options, and do not automatically fall back to weaker pairing modes.[^preparing-for-cryptographic-failure-bluetooth]
+
+## Certificates: replace the issuing path, not just the leaf
+
+A public TLS certificate binds a subject to a public key; the issuer's signature authenticates that binding. The subject key algorithm and the algorithm used to sign its certificate are different fields. Inspect the `SubjectPublicKeyInfo` (SPKI) of each CA certificate, not merely the signature algorithm or hash name. @fig-preparing-for-cryptographic-failure-certificate-paths shows why replacing a P-256 server key with P-384 can leave the entire service in scope of the announced CA-key restriction.
+
+![Two illustrative P-384 leaf certificates: one chains through a P-256 issuing CA and the other through a P-384 issuing CA. Only the former has the P-256 CA dependency in the illustrated path.](figures/certificate-paths.svg){#fig-preparing-for-cryptographic-failure-certificate-paths fig-align="center" width="100%"}
+
+### Which public CAs already offer alternatives?
+
+@tbl-preparing-for-cryptographic-failure-ca-options identifies documented candidates for conventional migration. The assessment is product- and chain-specific, not an exhaustive provider census. An RSA hierarchy is an alternative to an ECC-specific dependency, not automatically a security-strength equivalent to P-384; neither conventional hierarchy constitutes PQ authentication.
+
+| CA / provider | Subscriber keys and available issuing path | Assessment as of December 5, 2026 |
+|---|---|---|
+| Let's Encrypt | Accepts P-384 and RSA 3072/4096 subscriber keys; ECDSA roots and intermediates use P-384. Its existing RSA intermediates use RSA-2048, with larger intermediates under consideration. | P-384 ECDSA path is a documented candidate; verify the selected chain. |
+| DigiCert | Documents P-384 and RSA 3072/4096 TLS subscriber keys. G5 P-384 and RSA-4096 root hierarchies were announced as the default issuance path from November 12, 2026; P-384 issuing CAs are documented. | Qualify G5 and any cross-sign path; confirm actual issuance and client trust. |
+| GeoTrust / Thawte / RapidSSL | DigiCert publishes G5 P-384 issuing CAs for its brands. | Qualify product-specific subscriber algorithms and issuance. These brands are not independent of DigiCert. |
+| GlobalSign | Supports P-384; DomainSSL, OrganizationSSL and ExtendedSSL E46 P-384 issuing CAs are documented. | Qualify E46 chain against required clients. |
+| Sectigo | Published E46 hierarchy has P-384 root but P-256 E36 DV/OV/EV issuing CAs. R46 RSA-4096 root and RSA-3072 R36 issuing CAs are documented. | Do not assume the documented E36 ECC chain meets the CA-key restriction. Obtain an updated ECC path or qualify the RSA alternative. |
+| Google Trust Services | Supports P-384 subscriber keys; December notice announces a temporary suspension of ECDSA issuance until P-384-or-higher intermediates are deployed. | Do not equate P-384 subscriber-key support with immediate availability of the replacement ECC hierarchy. Confirm the current issuance state or qualified RSA path. |
+
+: Documented public CA alternatives, not guarantees of successful issuance or universal browser compatibility.[^preparing-for-cryptographic-failure-le][^preparing-for-cryptographic-failure-digicert][^preparing-for-cryptographic-failure-globalsign][^preparing-for-cryptographic-failure-sectigo][^preparing-for-cryptographic-failure-gts] {#tbl-preparing-for-cryptographic-failure-ca-options}
+
+Obtain the new chain from the CA or managed hosting provider and test a real issuance and renewal. Inventory alternative paths, legacy cross-signs, certificate pins, Java trust stores, mobile applications, API partners, ACME chain preferences and embedded clients. The certificate validity date is not a guarantee of acceptance after a browser's policy deadline. A root or intermediate may also be excluded for unrelated reasons. For a centrally managed provider, request its transition schedule and test evidence instead of presuming that automatic renewal will resolve the dependency.
+
+### Practical certificate and TLS checks
+
+Use authorized endpoints and a suitably updated OpenSSL build. The following first command inspects the certificates sent by the server, while the second checks whether a fresh TLS 1.3 connection constrained to the specified hybrid group succeeds.[^preparing-for-cryptographic-failure-openssl][^preparing-for-cryptographic-failure-tls-hybrid]
+
+```bash
+openssl s_client -connect service.example.com:443 \
+  -servername service.example.com -showcerts \
+  -verify_hostname service.example.com \
+  -verify_return_error </dev/null
+
+openssl s_client -connect service.example.com:443 \
+  -servername service.example.com -tls1_3 \
+  -groups X25519MLKEM768 \
+  -verify_hostname service.example.com \
+  -verify_return_error </dev/null
+```
+
+Save the individual certificates and inspect each one with `openssl x509 -in certificate.pem -noout -text`. Look for `id-ecPublicKey`, `prime256v1` or the curve OID, not just `ecdsa-with-SHA384`. Use the intended client's trust store to reconstruct the path: `-showcerts` does not show the actual path chosen by every relying party and usually omits the root. Where possible, test using the target Chrome, Edge, Firefox and other client versions, including alternative network and geographic termination points.
+
+For an OpenSSL-based path check, assemble the appropriate root store, intermediate bundle and leaf certificate, then use:
+
+```bash
+openssl verify -show_chain -purpose sslserver \
+  -verify_hostname service.example.com \
+  -CAfile client-roots.pem -untrusted intermediates.pem leaf.pem
+```
+
+This verifies a path against the supplied trust material; it is not a simulation of every browser-specific distrust policy. The files and hostname are placeholders. 
+
+Generate a new P-384 key only in a controlled environment and under the organization's key-management policy. For software-key tests with Certbot, its documented `--key-type ecdsa --elliptic-curve secp384r1` options can be used to request the appropriate replacement in staging; staging certificates are not publicly trusted.[^preparing-for-cryptographic-failure-certbot] In production, keys should use the approved KMS/HSM or protected key provider as applicable. A conventional-only TLS client must also be tested against any policy requiring hybrid protection: a successful hybrid handshake proves capability, not enforcement. Never disable peer or hostname validation to make a migration appear successful.
+
+For the subsequent PQ authentication transition, obtain a distinct roadmap from the CA. Chrome's Quantum-resistant Root Program publishes policy and interoperability testing instructions for Merkle Tree Certificate authorities. The existence of this programme does not establish that a given CA, ACME client or relying party already supports production PQ authentication. Keep the conventional CA transition and PQ authentication milestones separate.[^preparing-for-cryptographic-failure-cqrp]
+
+## Enterprise identity: Kerberos, Active Directory and private PKI
+
+Standard Kerberos uses symmetric long-term and session keys to establish ticket-based authentication. Consequently, a P-256-only mathematical failure would not directly compromise AES-protected Kerberos tickets. Password-derived keys, weak service-account secrets, stolen `krbtgt` keys, NTLM fallback, RC4 and insufficiently protected domain controllers remain independent risks.
+
+However, Kerberos supports public-key initial authentication through PKINIT (RFC 4556), with elliptic-curve extensions in RFC 5349. Windows smart-card sign-in uses certificate-based PKINIT; Windows Hello for Business can use key trust, certificate trust or cloud Kerberos trust, each introducing different dependencies before or around the symmetric ticket exchange.[^preparing-for-cryptographic-failure-kerberos][^preparing-for-cryptographic-failure-whfb] @fig-preparing-for-cryptographic-failure-kerberos-boundary illustrates why the entire identity path must be evaluated.
+
+```{mermaid}
+%%| label: fig-preparing-for-cryptographic-failure-kerberos-boundary
+%%| fig-cap: "Kerberos ticket protection and initial authentication are different dependency domains. The simplified diagram shows alternative initial authentication paths, not a claim that every Windows Hello deployment uses certificate trust."
+%%| fig-alt: "A client authenticates to a KDC through symmetric preauthentication or a public-key PKINIT exchange. The latter depends on credentials and trust configuration. The KDC issues a ticket granting ticket, then a service ticket used to access an application."
+%%| fig-align: center
+%%{init: {"theme":"neo","look":"handDrawn","layout":"elk"}}%%
+flowchart TD
+    C[Client / principal] --> M{Initial authentication method}
+    M -->|password or shared key| A(Symmetric preauthentication)
+    M -->|public-key credential| P(PKINIT exchange)
+    T[(Trusted issuers and public keys)] -.-> P
+    A --> K[KDC]
+    P --> K
+    K -->|issues TGT| G[Client with ticket-granting ticket]
+    G -->|requests service ticket| K
+    K -->|issues service ticket| S[Client with service ticket]
+    S -->|presents ticket| R[Application / service]
+    H[(KDC and service symmetric keys)] -.-> K
+    H -.-> R
+```
+
+### What the AD team should do
+
+| Workstream | Required check | Target |
+|---|---|---|
+| Kerberos ticketing | Audit event IDs 4768 and 4769, ticket and session-key encryption types, service accounts and trusts | Remove RC4 and DES after compatibility validation; prefer appropriately strong AES configurations |
+| Certificate / key-based authentication | KDC certificates, smart-card certificates, NTAuth store, WHfB and Entra trust models | Identify affected signing and agreement keys; qualify secure re-enrolment and alternative initial authentication |
+| AD CS | CA keys, certificate templates, providers, HSM, CRL/OCSP, enrolment endpoints, NTAuth and all client stores | Separate conventional migration from PQ CA, template and relying-party pilots |
+| Privileged recovery | Tier-zero access, backup verification, forest recovery, offline administration | Demonstrate a surviving access and recovery path before revoking ordinary credentials |
+| Related services | LDAPS, RDP, SMB over QUIC, EAP-TLS, VPNs, ADFS/Entra federation and management HTTPS | Inventory their own TLS, signing and identity dependencies; do not classify by Kerberos alone |
+
+: Property-oriented assessment of Windows identity infrastructure. {#tbl-preparing-for-cryptographic-failure-ad-actions}
+
+For Windows domain controllers, Microsoft documents actual ticket types in events 4768 and 4769, including `0x11` for AES-128, `0x12` for AES-256 and `0x17` for RC4-HMAC. These event values are not the same as the account configuration bitmask `msDS-SupportedEncryptionTypes`. Review both negotiated usage and configured capabilities; the existence of an AES option in account configuration does not demonstrate that no RC4 ticket is being issued.[^preparing-for-cryptographic-failure-kerberos-rc4]
+
+Illustrative read-only checks for authorized Windows hosts are:
+
+```powershell
+certutil -store My
+certutil -store CA
+certutil -store Root
+certutil -enterprise -store NTAuth
+
+# Observe recent KDC audit events on a domain controller.
+Get-WinEvent -FilterHashtable @{
+    LogName = 'Security'
+    Id = 4768,4769
+    StartTime = (Get-Date).AddDays(-7)
+} -MaxEvents 5000
+```
+
+The event query is a bounded sample, not fleet coverage; aggregate named XML fields from all relevant domain controllers in the SIEM, with appropriate audit policies and retention. Audit CA templates and certificate requests, not only local stores. Use separate recovery credentials and tested change procedures before altering the domain's authentication policy.[^preparing-for-cryptographic-failure-certutil]
+
+There is already a concrete option for private-PKI experimentation: Microsoft documents ML-DSA support in AD CS on Windows Server 2025 with the May 2026 security update KB5087539 or later, including CA configuration and signature-only certificate templates. Microsoft also documents supported client requirements. This establishes a supported issuance capability, not universal availability of PQ authentication in Kerberos, EAP-TLS, smart-card middleware, HSMs or third-party applications. A pilot must demonstrate each intended relying-party operation, renewal, revocation and independently authenticated recovery before any production hierarchy is retired.[^preparing-for-cryptographic-failure-adcs-pq] X.509 algorithm identifiers for ML-DSA and SLH-DSA are standardized by RFC 9881 and RFC 9909; standard encodings do not establish end-to-end interoperability.[^preparing-for-cryptographic-failure-x509-pq]
+
+## VPNs, network access and administrative protocols
+
+### IPsec and IKEv2
+
+A VPN configuration described simply as AES-256 is not sufficient evidence of quantum-resistant protection. IPsec normally uses IKEv2 to establish and authenticate the security associations from which ESP traffic keys are derived. An IKE exchange using ECDH group 19 (P-256) has a different exposure from group 20 (P-384) or group 21 (P-521); finite-field DH is another mathematical dependency. The gateway may additionally authenticate through RSA, ECDSA, a pre-shared key or an EAP method. Each phase must be examined independently.[^preparing-for-cryptographic-failure-ike]
+
+| IKE / IPsec element | Potential issue | Remediation or test |
+|---|---|---|
+| IKE key exchange | P-256 or other conventional (EC)DH | Prefer qualified hybrid KEX; use stronger conventional profiles only as transition measures |
+| Gateway and client authentication | RSA/ECDSA certificate, EAP, weak PSK | Replace affected identity paths; test mutual authentication and rejection of retired algorithms |
+| ESP encryption / integrity | Cipher, key length, integrity and nonce management | Qualify AES-256-GCM where suitable; verify actual negotiated transforms |
+| IKE/CHILD_SA rekey | Original or subsequent exchange may lack independent PQ protection | Test initial setup, rekey, reconnect, failover and downgrade rejection |
+| PQ pre-shared key (PPK) | Optional or weak PPK, absent peer support | Require high-entropy independent PPK where appropriate; verify both sides and failure on absence |
+
+: Separate security roles within IKEv2 and IPsec. {#tbl-preparing-for-cryptographic-failure-ipsec}
+
+RFC 9370 supports multiple IKEv2 key exchanges; the IETF ML-KEM integration document examined is still an Internet-Draft in the RFC publication process, not assumed to be a finalized RFC. Implementations such as strongSwan 6.0 already document support for multiple exchanges and ML-KEM, subject to plugins and versions. RFC 8784 defines a different, standardized transitional mechanism: mixing independent high-entropy post-quantum pre-shared keys into IKEv2 key derivation. RFC 9867 extends this approach to additional exchange types. An ordinary IKEv2 authentication PSK is not a substitute for the PPK contribution to key derivation.[^preparing-for-cryptographic-failure-ike-pq]
+
+@fig-preparing-for-cryptographic-failure-ike-path separates key establishment, authentication and traffic protection. The combined profile must preserve the required security property under the relevant failure scenario; simply allowing an alternative conventional-only proposal can defeat an enforcement objective.
+
+```{mermaid}
+%%| label: fig-preparing-for-cryptographic-failure-ike-path
+%%| fig-cap: "A VPN requires independently assessed key establishment, peer authentication and traffic protection. A hybrid exchange or PPK does not automatically make a conventional certificate hierarchy quantum-resistant."
+%%| fig-alt: "Two VPN peers exchange conventional and where configured post-quantum key-establishment contributions; an independent PPK may constrain key derivation. Peer credentials feed authentication. Derived keys and authenticated peers enable ESP traffic. Policy constrains exchanges, authentication and ESP transforms."
+%%| fig-align: center
+%%{init: {"theme":"neo","look":"handDrawn","layout":"elk"}}%%
+flowchart TD
+    V[VPN peer pair] --> K(Key exchanges)
+    V --> A(Peer authentication)
+    P[(Independent PPK if required)] -.-> D
+    K --> D(Derive IKE and traffic keys)
+    C[(Peer certificates or authentication secrets)] -.-> A
+    D --> S{Authorized SA established?}
+    A --> S
+    S -->|yes| E[ESP protected traffic]
+    S -->|no| F[Reject connection]
+    R[Versioned VPN policy] -.-> K
+    R -.-> A
+    R -.-> E
+```
+
+Operationally, collect the negotiated IKE/ESP security associations from both gateways. On Windows, `Get-NetIPsecMainModeSA` and `Get-NetIPsecQuickModeSA` provide visibility into active associations; on strongSwan, `swanctl --list-sas` is a useful starting point. Device-specific logs and configurations are still required to establish every exchange, authentication and PPK property. Test MTU, fragmentation, tunnel establishment, rekey, HA and latency under representative conditions.[^preparing-for-cryptographic-failure-ipsec-windows]
+
+WireGuard's native handshake uses Curve25519 rather than P-256. It is not directly in scope of a strictly P-256-specific attack, but retains a discrete-logarithm dependency and belongs in the broader precautionary inventory. The OpenSSH default change concerns Ed25519 signatures, not WireGuard key agreement; it provides no direct evidence of a weakness in X25519. Its optional pre-shared-key contribution can be evaluated as an additional confidentiality protection under the protocol's actual security model; it does not make every identity, endpoint or provisioning path independently quantum-resistant.[^preparing-for-cryptographic-failure-wireguard]
+
+### SSH, SFTP and network admission
+
+Inventory SSH host keys, user and service keys, SSH CA keys and negotiated key exchanges separately. OpenSSH introduced `mlkem768x25519-sha256` in 9.9 and made it the default preference in 10.0. Contemporary OpenSSH documentation also includes the composite `mldsa44-ed25519` key type; compatibility across servers, agents, bastions and CA-based authentication must be established.[^preparing-for-cryptographic-failure-openssh]
+
+#### The December OpenSSH change: a default is not an enforced policy
+
+OpenSSH 9.5, released on October 4, 2023, made Ed25519 the default type generated by `ssh-keygen`. The upstream revision of `ssh-keygen.c` dated December 3, 2026 (portable commit `5b63da2`, visible in the December 5 commit capture) reverses that decision and selects ECDSA over NIST P-384. The two substantive configuration changes are reproduced below.[^preparing-for-cryptographic-failure-openssh-release-notes][^preparing-for-cryptographic-failure-openssh-default-commit]
+
+```diff
+-#define DEFAULT_KEY_TYPE_NAME "ed25519"
++#define DEFAULT_KEY_TYPE_NAME "ecdsa"
+-#define DEFAULT_BITS_ECDSA 256
++#define DEFAULT_BITS_ECDSA 384
+```
+
+The scope of the change matters: it changes implicit key generation in this source revision, including the default size when ECDSA is selected without a size. It does not by itself regenerate any existing key, remove Ed25519 from the protocol, modify every server's accepted signature algorithms, revoke SSH certificates, replace SSH CA keys or alter the key-exchange algorithm. Nor does a commit on the development branch establish the behavior of the packages already installed in an enterprise, a Linux distribution or an embedded appliance. The commit message does not state the cryptanalytic reason for the change. A larger classical security margin is one possible rationale, but the code alone cannot establish that rationale or the existence of an attack.
+
+@tbl-preparing-for-cryptographic-failure-ssh-controls separates the independently managed SSH surfaces that a change in key generation can otherwise obscure.
+
+| SSH control surface | What to inspect | Required decision |
+|---|---|---|
+| New key generation | Installed version; scripts that omit `-t` or `-b`; provisioning defaults | Explicitly specify a qualified key profile rather than inheriting an unexamined default. |
+| Server authentication | Host keys, client trust stores, host certificates and CA signatures | Establish a replacement server identity and distribute independently authenticated trust information. |
+| User and service authentication | Authorized keys, agents, service accounts, SFTP integrations, hardware-backed keys | Stage replacement credentials and verify the removal of prohibited acceptance paths. |
+| SSH CA authority | CA signing keys, trusted CA lists, issued certificates, principal mapping and validity | Qualify replacement authority and reissue credentials; replacing end-entity keys alone is insufficient if the CA is compromised. |
+| Key establishment | Negotiated KEX, both endpoints' capabilities, rekeying and downgrade behavior | Enforce a qualified hybrid KEX where feasible; verify the negotiated group rather than inferring it from a host key. |
+
+: Distinct SSH migration surfaces: generation, acceptance, trust and session confidentiality. {#tbl-preparing-for-cryptographic-failure-ssh-controls}
+
+For a conventional interim profile, an explicit `ssh-keygen -t ecdsa -b 384` selects P-384 on versions that support it. This is a key-generation example, not an instruction to overwrite an existing identity. It provides no protection against a sufficiently capable quantum attack on ECDLP. Conversely, a composite SSH signature is designed to require verification of both its constituent signatures, so a weakness in one component need not by itself enable forgery of the composite. That property depends on the specified construction, correct verification and the absence of an alternative accepted standalone credential or CA path that bypasses it. The November 2026 IETF Internet-Draft specifies both `ssh-mldsa44-ed25519` and `ssh-mldsa87-p384`, the latter combining ML-DSA-87 with ECDSA P-384. This is a candidate for qualification, not evidence that a particular released implementation supports it, nor that it is already an RFC.[^preparing-for-cryptographic-failure-ssh-composite-draft]
+
+The cryptographic diversity of a hybrid KEX must be treated with the same care. A hypothetical failure of its X25519 constituent does not automatically defeat a correctly designed ML-KEM/X25519 combination when the remaining constituent and combiner retain the required security properties. It also does not protect a session against active impersonation if the authentication mechanism on which the session relies has independently failed. Test authentication and key establishment as distinct controls, including deliberate attempts to negotiate prohibited standalone alternatives.
+
+```bash
+ssh-add -L
+find ~/.ssh -type f -name '*.pub' -exec ssh-keygen -lf {} \;
+ssh -Q key
+ssh -Q kex
+sudo sshd -T | grep -Ei '^(hostkey|hostkeyalgorithms|pubkeyacceptedalgorithms|kexalgorithms|trustedusercakeys|authorizedkeysfile) '
+ssh -vv user@server.example.com
+```
+
+These commands reveal different populations; `ssh -Q` reports local capabilities, while connection diagnostics report actual negotiation. Conditional server configuration and centrally managed authorized keys require additional checks. Never remove the only working privileged login path. Introduce and validate replacement credentials, distribute trust information through an independently authenticated channel, then retire the previous acceptance path.
+
+For wired and wireless admission control, EAP-TLS relies on certificate-based mutual authentication; inspect the supplicant, RADIUS/EAP server and underlying PKI. RFC 9190 describes EAP-TLS 1.3, and RFC 9191 addresses large certificates and long chains. A new certificate accepted by a web server may not work through a constrained wireless authenticator or a legacy switch. Test device re-enrolment, certificate chains, fragmentation, failover and rejection of unauthorized credentials before deployment.[^preparing-for-cryptographic-failure-eap]
+
+## Tokens, passkeys and externally governed credentials
+
+For OIDC, JWT and SAML, identify the algorithm of every issuer's signing key and each verifier's actual acceptance policy. In JOSE, `ES256` denotes P-256 with SHA-256, whereas `ES384` denotes P-384 with SHA-384. Rotate issuer keys through an independently authenticated mechanism, update relying parties and key references, and remove prohibited algorithms and keys once the transition is complete. Short token lifetimes reduce the validity of existing assertions but cannot prevent continuous forgery if the issuer's signing mechanism becomes inadequate.
+
+RFC 9964 standardizes ML-DSA in JOSE and COSE, but the resulting signature sizes materially change the engineering problem. @fig-preparing-for-cryptographic-failure-signature-budget compares unpadded base64url signature lengths calculated from the raw sizes in RFC 7518 and FIPS 204. A 3,309-byte ML-DSA-65 signature becomes 4,412 ASCII characters before the header and payload are added. This exceeds a 4,096-byte reference cookie capacity; RFC 6265 specifies that capacity as a minimum capability for general-use user agents, not an absolute universal limit. Actual cookie, reverse-proxy, WAF, HTTP header, gateway and application limits must be tested.[^preparing-for-cryptographic-failure-jose]
+
+![Calculated base64url signature lengths for ES256, ES384 and three ML-DSA parameter sets. The reference line marks 4,096 bytes; the chart excludes all other token and cookie overhead.](figures/signature-transport-budget.svg){#fig-preparing-for-cryptographic-failure-signature-budget fig-align="center" width="100%"}
+
+Where a signature cannot be carried in the existing transport format, consider opaque session references with server-side state or an appropriately specified alternative architecture, rather than weakening verification. Test actual message sizes and failure behaviour across the complete path.
+
+WebAuthn credentials may also use ES256. Discover the stored COSE key and algorithm for each credential, the permitted registration algorithms (`pubKeyCredParams`) and the attestation chain. Yubico documents ES384 support on YubiKey firmware 5.6 and later, illustrating that alternatives exist for particular products, but relying parties and clients must actually support them. An existing passkey cannot simply change its curve; a replacement credential must be registered. Avoid disabling phishing-resistant authentication without a qualified replacement and independent recovery process.[^preparing-for-cryptographic-failure-webauthn]
+
+The same dependency analysis applies to PIV smart cards, mobile identity documents, caller authentication and physical access. Examine the actual issuer, credential, verifier and governance authority. PASSporT (RFC 8225) specifies ES256 support; a stronger carrier certificate alone does not establish a new interoperable token-signing algorithm. Fraud-sensitive contact centres must not treat a verified caller ID as sufficient business authorization. Employee cards and device identities may require replacement hardware as well as a certificate rollover. These domains have their own acceptance policies: the Chrome deadline does not govern them.[^preparing-for-cryptographic-failure-passport][^preparing-for-cryptographic-failure-piv]
+
+For blockchain and digital-asset systems, a native secp256k1 signature and a passkey-based authorization mechanism are different dependencies. Ethereum's EIP-7951, included in Fusaka, introduces secp256r1 signature verification, so inspecting only the traditional account signature algorithm can miss a P-256 dependency. Review the actual custody and authorization contracts; do not infer safety from the absence of secp256k1 or Ed25519 in browser announcements.[^preparing-for-cryptographic-failure-ethereum]
+
+## DNS, cloud and hardware dependencies: who can actually perform the migration?
+
+Not every cryptographic dependency is controlled by the enterprise. ICANN's published DNS root KSK algorithm-rollover plan moves from RSA/SHA-256 to ECDSA P-256/SHA-256, while IANA's ceremony schedule identifies April 30, 2027 for generation of KSK-2027. This plan predates the December browser announcements. March 15 and April 30 are different scheduled events in distinct trust ecosystems; neither is a predicted mathematical failure date. Follow the actual ICANN and IANA transition decisions rather than unilaterally changing root trust anchors.[^preparing-for-cryptographic-failure-dnssec]
+
+For organizational zones, record DNSKEY, DS, RRSIG, KSK and ZSK algorithms, provider ownership and validation behaviour. RFC 6605 defines algorithm 13 for P-256 and algorithm 14 for P-384. AWS Route 53's documented `CreateKeySigningKey` interface requires the KMS key specification `ECC_NIST_P256`; support for other curves elsewhere in KMS does not imply their availability for this service. A migration may therefore require a change by the DNS provider or a separately qualified service architecture.[^preparing-for-cryptographic-failure-route53]
+
+```bash
+dig +dnssec example.com DNSKEY +multi
+dig +dnssec example.com DS +multi
+dig +dnssec example.com SOA +multi
+dig +dnssec . DNSKEY +multi
+```
+
+These commands expose published records, not independent validation. Evaluate the organization's validating resolvers and coordinated parent/child rollover; do not turn off DNSSEC validation to conceal an interoperability failure.
+
+For devices, distinguish an updateable cryptographic provider from an immutable ROM verifier or one-time-programmable trust anchor. Espressif documents, for example, different Secure Boot algorithm capabilities across microcontroller models, including P-384 support on ESP32-C5 and a single selected scheme in the described secure-boot configurations. The exact silicon revision, provisioning state and supported recovery procedure determine replaceability. Multiple stored keys of the same algorithm are not necessarily protection from failure of that algorithm.[^preparing-for-cryptographic-failure-embedded]
+
+| Dependency under enterprise control | External ecosystem or supplier dependency | Immutable or unqualified hardware dependency |
+|---|---|---|
+| Application configuration, internal issuers, owned TLS services | Managed PKI, DNS, telecommunications, cloud and device issuers | Boot ROM, fused key digests, unsupported readers and authenticators |
+| Discover, qualify, deploy and enforce | Obtain provider dates, product limits, alternate services and contractual evidence | Identify physical replacement, spare parts and compensating controls now |
+
+: The ownership and replaceability of a dependency determine its migration critical path. {#tbl-preparing-for-cryptographic-failure-control}
+
+For OT, perform this assessment across zones, conduits, industrial VPNs, remote maintenance, OPC UA security policies, RTU gateways, controllers and firmware update paths. Do not conduct intrusive scans or unqualified algorithm changes in operating plants. Require supplier disclosure, laboratory/FAT/SAT interoperability and timing evidence, and an independently enforceable local command-admission and protection architecture. A cryptographically accepted power reference or control command must not bypass plant limits and safety interlocks. Physical admissibility cannot substitute for authorization, but it can bound the consequences of its failure.
+
+## Protect what cannot be restored later
+
+The four risk categories require different investments. @tbl-preparing-for-cryptographic-failure-risk-properties maps them to prevention, containment and recovery.
+
+| Risk | Action before failure | Limit after failure |
+|---|---|---|
+| Harvest now, decrypt later | Deploy qualified hybrid key establishment; protect every key-wrapping path; reduce unnecessary retention; use strong symmetric encryption | Re-encrypting retained copies cannot protect ciphertext already collected and decrypted |
+| Store now, forge later | Preserve independently authenticated timestamps, original signatures and validation data; renew archival evidence before its assumptions deteriorate | New signatures cannot independently establish a lost historical distinction |
+| Abuse of long-lived trust anchors | Bound authority; segregate operational and recovery credentials; maintain independently authenticated trust-store transitions | A forgeable root may be unable to authorize its own legitimate successor |
+| Retroactive supply-chain compromise | Preserve known-good images and provenance; enforce current release authorization, version and rollback policies | Restoring software does not resolve every prior unauthorized action or external disclosure |
+
+: Operational priorities derived from the author's earlier threat model. {#tbl-preparing-for-cryptographic-failure-risk-properties}
+
+AES-256, high-entropy symmetric secrets and appropriately selected hash-based mechanisms are not directly weakened by a P-256-only ECDLP attack. However, AES-encrypted data can become readable through a compromised public-key wrapping mechanism; a password vault may be vulnerable through weak password derivation, implementation defects or compromised recovery paths. Evaluate each data-encryption key, wrapping key, escrow copy and access path. For OpenPGP and S/MIME, distinguish encryption from signing and primary certification keys from subkeys; preserve legitimate historical decryption capability in a restricted archive, and qualify new recipient and signing mechanisms. DKIM is a separate domain-signature mechanism, not end-to-end email encryption.
+
+For long-lived signatures, use appropriately governed evidence-renewal procedures, such as those supported by RFC 4998. Preserve independent evidence before the original validation assumptions deteriorate. Historical authenticity must remain distinct from current authorization: a genuinely signed old firmware image need not be acceptable for installation today.[^preparing-for-cryptographic-failure-ers]
+
+Independent recovery is indispensable wherever a compromised operational authority can authorize updates to its own verifier or trust store. Test the ability to reconstruct legitimate authority using separately governed and sufficiently independent roots, protected references, local provisioning or equipment replacement. NIST SP 800-193 supplies an established protection, detection and recovery framework for platform firmware; the present guide extends the assessment to failures of the mathematical dependencies supporting those capabilities.[^preparing-for-cryptographic-failure-firmware]
+
+## A 90-day CISO programme
+
+The following schedule is a proposed management baseline. It is not a new regulatory deadline, and confirmed compromise or an earlier external enforcement date may require accelerated action. Maintain a distinct workstream for March 15, 2027 and for any future revisions to vendor and standards policies.
+
+| When | Action and accountable owners | Required evidence |
+|---|---|---|
+| Days 1–7 | CISO + PKI + network + IAM: identify public CA paths, critical trust anchors, standalone Ed25519/X25519 dependencies and long-lived confidentiality exposure | Named owners, affected endpoints, provider requests, deadlines and emergency escalation criteria |
+| Days 8–30 | Architecture + CMDB + OT + suppliers: map cryptographic dependencies across the estate | CBOM linked to critical functions, unknowns, replacement lead times, actual key roles and recovery paths |
+| Days 31–60 | PKI + IAM + network + DevSecOps: issue and test new CA paths; pilot hybrid TLS/SSH/IKE and separately qualify SSH authentication and CA rollover; qualify private PQ PKI and evidence renewal | Representative interoperability tests, actual negotiated algorithms, reject-prohibited tests, migration and rollback constraints |
+| Days 61–90 | Operations + assurance: enforce qualified profiles; exercise independent recovery; integrate procurement and monitoring | Production acceptance evidence, residual-risk register, tested recovery and executive funding decisions |
+| Continuing | CISO + assurance + suppliers: reassess AI-assisted cryptanalytic disclosures, standard revisions, upstream commits versus released packages, provider schedules and critical-path constraints | Updated assumption/dependency register, retirement milestones, bounded exceptions and repeated recovery tests |
+
+: Proposed management programme for measurable cryptographic resilience. {#tbl-preparing-for-cryptographic-failure-roadmap}
+
+@fig-preparing-for-cryptographic-failure-response-flow summarizes the decision process for each discovered dependency. Unknown applicability is an assessment task rather than a declaration of safety or compromise.
+
+```{mermaid}
+%%| label: fig-preparing-for-cryptographic-failure-response-flow
+%%| fig-cap: "Decision flow for an identified cryptographic dependency. Policy deadlines and failure scenarios determine actions independently of speculation."
+%%| fig-alt: "Inventory feeds an assessment of policy and mathematical dependencies. Confirmed policy exposure leads to scheduled migration; direct failure exposure leads to containment and replacement; unresolved dependencies lead to investigation. Replacement requires independent trust and verification."
+%%| fig-align: center
+%%{init: {"theme":"neo","look":"handDrawn","layout":"elk"}}%%
+flowchart TD
+    A[(Dependency inventory)] --> B(Assess actual role and applicability)
+    B --> C{Policy deadline applies?}
+    C -->|yes| D(Schedule replacement before deadline)
+    C -->|no| E{Direct exposure under selected scenario?}
+    E -->|yes| F(Contain exposure and qualify alternative)
+    E -->|unknown| G(Investigate and bound residual risk)
+    E -->|no| H[Retain and monitor]
+    D --> I{Replacement independently authorized?}
+    F --> I
+    I -->|no| J(Establish independent recovery path)
+    J --> I
+    I -->|yes| K(Test interoperability and enforcement)
+    K --> L{Acceptance criteria satisfied?}
+    L -->|no| F
+    L -->|yes| M[(Verified transition evidence)]
+    G --> A
+```
+
+A useful cryptographic dependency record includes: asset and owner; required security property; primitive, parameter and implementation; key identifier (public fingerprint, never private key material); issuer and relying parties; actual effective usage; protected lifetime; failure scenario; externally imposed deadline; replacement and independent recovery method; and unresolved evidence. Combine network interrogation, certificate discovery, runtime telemetry, KMS/HSM metadata, dependency analysis and supplier CBOMs. Store no private keys, plaintext tokens or passwords in the inventory.
+
+Search across identifiers, including `P-256`, `secp256r1`, `prime256v1`, OID `1.2.840.10045.3.1.7`, SSH `nistp256`, JOSE `ES256`, COSE algorithm `-7` with EC2 curve `1`, and DNSSEC algorithm `13`. Expand the inventory to `Ed25519`, `X25519`, `Curve25519`, `ssh-ed25519`, `ssh-ed25519-cert-v01@openssh.com`, `sk-ssh-ed25519@openssh.com`, `curve25519-sha256`, `EdDSA` (with the actual curve resolved), and composite or hybrid identifiers such as `ssh-mldsa44-ed25519` and `mlkem768x25519-sha256`. Distinguish standalone dependence from a component inside a verified hybrid construction; do not classify both as equivalent exposures. Resolve each identifier within its namespace rather than treating every occurrence of `256` as P-256. Include provisioned keys, dormant trust anchors and accepted algorithms, not just current traffic. Monitor actual use and reject weaker alternatives where policy requires the stronger path.
+
+The decisive acceptance criteria are straightforward: the replacement is interoperable with representative clients; every prohibited acceptance path is rejected; the relevant confidentiality and authentication properties are separately verified; recovery succeeds under the specified failure scenario without trusting the failed authority; and historic losses or unknowns remain explicitly recorded. Establish measurable coverage denominators for critical functions, affected certification paths, hybrid-protected sessions, independently recoverable authorities and assets requiring physical replacement. Treat an untested recovery procedure as an unknown capability, not a success.
+
+For procurement, require suppliers to disclose cryptography implemented in silicon, firmware, libraries and managed services; document algorithms, parameters, hardware revisions and immutable elements; provide qualified alternative mechanisms and maintenance commitments; and demonstrate authorized replacement, downgrade prevention, rollback constraints and independent recovery. A roadmap is not acceptance evidence. Cryptographic agility should be acquired as a demonstrated lifecycle capability, not a promise of future features.[^preparing-for-cryptographic-failure-agility]
+
+The appropriate conclusion is neither complacency about unlisted algorithms nor indiscriminate retirement of every conventional mechanism. Prioritize the confirmed browser deadlines and irreversible exposure, broaden assessment in response to the December SSH and AI-related developments, accelerate standardized PQ deployment where it is supportable, and establish the capacity to replace the next cryptographic dependency as well as the current one. The relevant planning horizon is no longer defined exclusively by the expected availability of a cryptographically relevant quantum computer: classical algorithmic discovery can independently shorten it. Neither a larger curve nor a post-quantum label eliminates the need for renewable trust. A security programme should be judged by the properties that survive a failure, not simply the number of algorithms it replaces.
+
+### Evidence and implementation boundaries
+
+The assessment is current to December 5, 2026. Chrome's primary announcement and Sectigo's published hierarchy were inspected directly; the official indexed text of the Edge, Mozilla and Google Trust Services announcements was available, but their full pages could not be retrieved directly. Let's Encrypt's announcement was also available in a supplied full-page capture. CA recommendations are documentation-based candidates, not independently purchased or tested certificate chains. The illustrated attack scenarios are conditional, not reports of actual breaks; the diagrams and signature-size calculations are original analytical graphics rather than empirical measurements of exposure. Product capabilities, draft status and future dates require reassessment at deployment. The commands are examples for authorized, version-qualified environments and have not been executed against a representative production estate. No organizational risk ranking or probability of undisclosed cryptanalytic failure is claimed. The December 5 Anthropic statement URL could not be retrieved directly; the attributed independent discoveries are supported by contemporaneous Axios reporting, not a verified full transcript of the statement. The OpenSSH change was inspected in a supplied commit capture and corroborated by public reporting; the live GitHub commit was not retrievable directly. No causal connection between that commit and any particular undisclosed result is asserted. The November IETF composite-signature draft and OpenSSH release notes were available through indexed official text; candidate authentication profiles are not production-tested.
+
+[^preparing-for-cryptographic-failure-end-certainty]: Montano, A. (2026, December). **The end of cryptographic certainty**. *Random Bits of Knowledge, 4M4*. [Longform essay](https://4m4.it/longforms/end-cryptographic-cenrtainty/index.html). The previously supplied consolidated manuscript was available; the final public URL could not be directly retrieved during this revision.
+
+[^preparing-for-cryptographic-failure-trust-expires]: Montano, A. (2025, December 26). **When digital trust expires: Quantum computing and the collapse of signature-based security**. *Random Bits of Knowledge, 4M4*. [Longform essay](https://4m4.it/longforms/when-digital-trust-expires-quantum-computing-and-the-collapse-of-signature-based-security/index.html).
+
+[^preparing-for-cryptographic-failure-chrome]: Chrome Security Team. (2026, December 3). **Keeping HTTPS connections safe in Chrome**. *Google Security Blog*. [Official announcement](https://blog.google/security/keeping-https-connections-safe-in-chrome/).
+
+[^preparing-for-cryptographic-failure-edge]: Microsoft. (2026, December 4). **Post-quantum certificate changes coming to Microsoft Edge**. *Microsoft Edge Blog*. [Official announcement](https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/). Official indexed text examined; direct retrieval unsuccessful.
+
+[^preparing-for-cryptographic-failure-mozilla]: Mozilla. (2026, December 3). **Accelerating Mozilla's post-quantum cryptography transition**. *Mozilla Blog*. [Official announcement](https://blog.mozilla.org/en/mozilla/post-quantum-transition/). Official indexed text examined; direct retrieval unsuccessful.
+
+[^preparing-for-cryptographic-failure-nist-statement]: National Institute of Standards and Technology. (2026, December 3). **NIST statement on implications of recent research on cryptographic security**. *NIST*. [Official statement](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security).
+
+[^preparing-for-cryptographic-failure-nsa]: National Security Agency. (2026, December 2). **NSA advises immediate transition to post-quantum cryptography to protect National Security Systems**. *NSA*. [Official announcement](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/).
+
+[^preparing-for-cryptographic-failure-ecc]: National Institute of Standards and Technology. (2023). **Recommendations for discrete logarithm-based cryptography: Elliptic curve domain parameters** (NIST SP 800-186). *NIST*. [Standard](https://doi.org/10.6028/NIST.SP.800-186). See also Shoup, V. (1997). **Lower bounds for discrete logarithms and related problems**. *Advances in Cryptology — EUROCRYPT '97, Lecture Notes in Computer Science, 1233*, 256–266. [DOI](https://doi.org/10.1007/3-540-69053-0_18). Lower bounds apply within the specified generic group model.
+
+[^preparing-for-cryptographic-failure-tls]: Rescorla, E. (2018). **The Transport Layer Security (TLS) protocol version 1.3** (RFC 8446). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc8446.html). Internet Engineering Task Force. (2026). **The Transport Layer Security (TLS) protocol version 1.3** (RFC 9846). *RFC Editor*. [Updated protocol specification](https://www.rfc-editor.org/rfc/rfc9846.html).
+
+[^preparing-for-cryptographic-failure-br]: CA/Browser Forum. (n.d.). **Baseline requirements for the issuance and management of publicly-trusted TLS server certificates**. *CA/Browser Forum*. [Current requirements](https://cabforum.org/working-groups/server/baseline-requirements/requirements/). Examined December 5, 2026; particularly the subscriber key and certificate-profile requirements.
+
+[^preparing-for-cryptographic-failure-strength]: Barker, E. (2020). **Recommendation for key management: Part 1 – General** (NIST SP 800-57 Part 1 Rev. 5). *NIST*. [Official publication](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final). Conventional security-strength comparisons are estimates, not unconditional lower bounds.
+
+[^preparing-for-cryptographic-failure-pqc-standards]: National Institute of Standards and Technology. (2024). **Module-lattice-based key-encapsulation mechanism standard** (FIPS 203); **Module-lattice-based digital signature standard** (FIPS 204); **Stateless hash-based digital signature standard** (FIPS 205). *NIST*. [FIPS 203](https://doi.org/10.6028/NIST.FIPS.203), [FIPS 204](https://doi.org/10.6028/NIST.FIPS.204), [FIPS 205](https://doi.org/10.6028/NIST.FIPS.205).
+
+[^preparing-for-cryptographic-failure-le]: Aas, J. (2026, December 3). **Cryptographic algorithm plans and recommendations**. *Let's Encrypt*. [Official announcement](https://letsencrypt.org/2026/12/03/crypto-algorithms.html). Let's Encrypt. (n.d.). **Integration guide**. *Let's Encrypt*. [Documentation](https://letsencrypt.org/docs/integration-guide/). The announcement was examined using the supplied capture and official indexed text.
+
+[^preparing-for-cryptographic-failure-digicert]: DigiCert. (n.d.). **DigiCert's root strategy: Aligning with new industry standards**. *DigiCert Knowledge Base*. [Official migration notice](https://knowledge.digicert.com/alerts/digicert-root-strategy-aligning-with-industry-standards); **DigiCert G5 root migration and ICA certificate selection guide**. [Issuing hierarchy documentation](https://knowledge.digicert.com/general-information/digicert-g5-root-and-intermediate-ca-certificate-update); **DigiCert trusted root authority certificates**. [Certificate repository](https://knowledge.digicert.com/general-information/digicert-trusted-root-authority-certificates); **Update the CSR on a pending certificate order**. [Supported subscriber keys](https://docs.digicert.com/en/certcentral/order-and-manage-certificates/manage-certificate-orders/update-the-csr-on-a-pending-certificate-order.html).
+
+[^preparing-for-cryptographic-failure-globalsign]: GlobalSign. (n.d.). **ECC compatibility**. *GlobalSign Support*. [Supported curve documentation](https://support.globalsign.com/ssl/compatibility/ecc-compatibility); **DomainSSL intermediate certificates**. [Certificate repository](https://support.globalsign.com/ca-certificates/intermediate-certificates/domainssl-intermediate-certificates); **OrganizationSSL intermediate certificates**. [Certificate repository](https://support.globalsign.com/ssl/products/organizationssl/organizationssl-intermediate-certificates); **ExtendedSSL intermediate certificates**. [Certificate repository](https://support.globalsign.com/ca-certificates/intermediate-certificates/extendedssl-intermediate-certificates).
+
+[^preparing-for-cryptographic-failure-sectigo]: Sectigo. (n.d.). **Sectigo roots and issuing CAs**. *Sectigo*. [Published hierarchy, version 4](https://www.sectigo.com/uploads/resources/Sectigo-CA-Heirarchy-v4.pdf). Certificate information on p. 2 directly inspected, including E46 root, E36 and R36 intermediates. See also **Sectigo new public roots and issuing CAs hierarchy**. [Official hierarchy documentation](https://www.sectigo.com/knowledge-base/detail/Sectigo-new-Public-Roots-and-Issuing-CAs-Hierarchy). The published hierarchy does not exclude subsequent provider changes.
+
+[^preparing-for-cryptographic-failure-gts]: Google Trust Services. (2026, December). **December 2026 – Issuing CA defaults and cryptographic updates**. *Google for Developers, Public Key Infrastructure*. [Official update](https://developers.google.com/public-key-infrastructure/updates/december2026-issuing-ca-defaults). Official indexed text examined; direct retrieval unsuccessful.
+
+[^preparing-for-cryptographic-failure-openssl]: OpenSSL Project. (n.d.). **openssl-s_client**. *OpenSSL Documentation*. [Command reference](https://docs.openssl.org/master/man1/openssl-s_client/); **SSL_CONF_cmd**. [OpenSSL 3.5 documentation](https://docs.openssl.org/3.5/man3/SSL_CONF_cmd/).
+
+[^preparing-for-cryptographic-failure-tls-hybrid]: Internet Engineering Task Force. (2026). **Post-quantum traditional (PQ/T) hybrid key agreement mechanisms for TLS 1.3** (RFC 10024). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc10024.html).
+
+[^preparing-for-cryptographic-failure-kerberos]: Internet Engineering Task Force. (2006). **Public key cryptography for initial authentication in Kerberos (PKINIT)** (RFC 4556). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc4556.html); (2008). **Elliptic curve cryptography (ECC) support for public key cryptography for initial authentication in Kerberos (PKINIT)** (RFC 5349). [Protocol specification](https://www.rfc-editor.org/rfc/rfc5349.html). Microsoft. (n.d.). **Certificate requirements and enumeration**. *Microsoft Learn*. [Windows smart-card documentation](https://learn.microsoft.com/en-us/windows/security/identity-protection/smart-cards/smart-card-certificate-requirements-and-enumeration).
+
+[^preparing-for-cryptographic-failure-whfb]: Microsoft. (n.d.). **Plan a Windows Hello for Business deployment**. *Microsoft Learn*. [Deployment documentation](https://learn.microsoft.com/en-us/windows/security/identity-protection/hello-for-business/hello-how-it-works-technology); **How Windows Hello for Business authentication works**. [Authentication technical documentation](https://learn.microsoft.com/en-us/windows/security/identity-protection/hello-for-business/how-it-works-authentication).
+
+[^preparing-for-cryptographic-failure-kerberos-rc4]: Microsoft. (n.d.). **Detect and remediate RC4 usage in Kerberos**. *Microsoft Learn*. [Official guidance](https://learn.microsoft.com/en-us/windows-server/security/kerberos/detect-remediate-rc4-kerberos); **4768(S, F): A Kerberos authentication ticket (TGT) was requested**. [Event documentation](https://learn.microsoft.com/windows/security/threat-protection/auditing/event-4768); **4769(S, F): A Kerberos service ticket was requested**. [Event documentation](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4769). See also RFC 8429, **Deprecate Triple-DES (3DES) and RC4 in Kerberos**. [Protocol specification](https://www.rfc-editor.org/rfc/rfc8429.html).
+
+[^preparing-for-cryptographic-failure-certutil]: Microsoft. (n.d.). **certutil**. *Microsoft Learn*. [Command reference](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/certutil).
+
+[^preparing-for-cryptographic-failure-adcs-pq]: Microsoft. (2026). **What is ML-DSA support in AD CS?**. *Microsoft Learn*. [Feature and prerequisite documentation](https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/ml-dsa-overview); **Configure a certification authority to use ML-DSA in Windows Server**. [CA configuration guide](https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/configure-ml-dsa-certification-authority); **Configure certificate templates for ML-DSA in Windows Server**. [Template configuration guide](https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/configure-ml-dsa-certificate-templates).
+
+[^preparing-for-cryptographic-failure-x509-pq]: Internet Engineering Task Force. (2025). **Internet X.509 public key infrastructure – Algorithm identifiers for the module-lattice-based digital signature algorithm (ML-DSA)** (RFC 9881). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc9881.html); **Internet X.509 public key infrastructure – Algorithm identifiers for the stateless hash-based digital signature algorithm (SLH-DSA)** (RFC 9909). [Protocol specification](https://www.rfc-editor.org/rfc/rfc9909.html).
+
+[^preparing-for-cryptographic-failure-ike]: Internet Engineering Task Force. (2014). **Internet Key Exchange Protocol Version 2 (IKEv2)** (RFC 7296). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc7296.html); (2017). **Algorithm implementation requirements and usage guidance for the Internet Key Exchange Protocol Version 2 (IKEv2)** (RFC 8247). [Algorithm guidance](https://www.rfc-editor.org/rfc/rfc8247.html).
+
+[^preparing-for-cryptographic-failure-ike-pq]: Internet Engineering Task Force. (2023). **Multiple key exchanges in the Internet Key Exchange Protocol Version 2 (IKEv2)** (RFC 9370). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc9370.html); (2020). **Mixing preshared keys in the Internet Key Exchange Protocol Version 2 (IKEv2) for post-quantum security** (RFC 8784). [Protocol specification](https://www.rfc-editor.org/rfc/rfc8784.html); (2025). **Mixing preshared keys in the IKE_INTERMEDIATE and CREATE_CHILD_SA exchanges of the Internet Key Exchange Protocol Version 2 (IKEv2) for post-quantum security** (RFC 9867). [Protocol specification](https://www.rfc-editor.org/rfc/rfc9867.html); (2026). **Post-quantum key exchange with ML-KEM in the Internet Key Exchange Protocol Version 2 (IKEv2)** (draft-ietf-ipsecme-ikev2-mlkem-09). [Internet-Draft and publication status](https://datatracker.ietf.org/doc/draft-ietf-ipsecme-ikev2-mlkem/). strongSwan Project. (2024, December 3). **strongSwan 6.0.0 released**. *strongSwan*. [Release announcement](https://strongswan.org/blog/2024/12/03/strongswan-6.0.0-released.html).
+
+[^preparing-for-cryptographic-failure-ipsec-windows]: Microsoft. (n.d.). **Get-NetIPsecMainModeSA** and **Get-NetIPsecQuickModeSA**. *Microsoft Learn*. [Main-mode command reference](https://learn.microsoft.com/en-us/powershell/module/netsecurity/get-netipsecmainmodesa?view=windowsserver2025-ps), [Quick-mode command reference](https://learn.microsoft.com/en-us/powershell/module/netsecurity/get-netipsecquickmodesa?view=windowsserver2025-ps).
+
+[^preparing-for-cryptographic-failure-wireguard]: WireGuard Project. (n.d.). **Protocol & cryptography**. *WireGuard*. [Protocol documentation](https://www.wireguard.com/protocol/).
+
+[^preparing-for-cryptographic-failure-openssh]: OpenSSH. (n.d.). **Post-quantum cryptography**. *OpenSSH*. [Technical documentation](https://www.openssh.org/pq.html). OpenBSD Project. (n.d.). **ssh-keygen(1)** and **sshd_config(5)**. *OpenBSD Manual Pages*. [Key-generation reference](https://man.openbsd.org/ssh-keygen.1), [Server-configuration reference](https://man.openbsd.org/sshd_config.5).
+
+[^preparing-for-cryptographic-failure-eap]: Internet Engineering Task Force. (2022). **EAP-TLS 1.3: Using the extensible authentication protocol with TLS 1.3** (RFC 9190). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc9190.html); **Handling large certificates and long certificate chains in TLS-based EAP methods** (RFC 9191). [Protocol specification](https://www.rfc-editor.org/rfc/rfc9191.html).
+
+[^preparing-for-cryptographic-failure-jose]: Jones, M. (2015). **JSON Web Algorithms (JWA)** (RFC 7518). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc7518.html). Internet Engineering Task Force. (2026). **ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE)** (RFC 9964). [Protocol specification](https://www.rfc-editor.org/rfc/rfc9964.html). National Institute of Standards and Technology. (2024). **Module-lattice-based digital signature standard** (FIPS 204). [Standard](https://doi.org/10.6028/NIST.FIPS.204). Barth, A. (2011). **HTTP state management mechanism** (RFC 6265). [Protocol specification, Section 6.1](https://www.rfc-editor.org/rfc/rfc6265.html#section-6.1).
+
+[^preparing-for-cryptographic-failure-webauthn]: World Wide Web Consortium. (2021). **Web authentication: An API for accessing public key credentials – Level 2**. *W3C Recommendation*. [Technical specification](https://www.w3.org/TR/webauthn-2/). Yubico. (n.d.). **Algorithms**. *WebAuthn Developer Guide*. [Authenticator algorithm documentation](https://developers.yubico.com/WebAuthn/WebAuthn_Developer_Guide/Algorithms.html).
+
+[^preparing-for-cryptographic-failure-passport]: Wendt, C., & Peterson, J. (2018). **PASSporT: Personal Assertion Token** (RFC 8225). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc8225.html). Wendt, C., & Barnes, M. (2019). **Personal Assertion Token (PaSSporT) extension for Signature-based Handling of Asserted information using toKENs (SHAKEN)** (RFC 8588). [Protocol specification](https://www.rfc-editor.org/rfc/rfc8588.html).
+
+[^preparing-for-cryptographic-failure-piv]: National Institute of Standards and Technology. (2024). **Cryptographic algorithms and key sizes for personal identity verification** (NIST SP 800-78-5). *NIST*. [Official specification](https://csrc.nist.gov/pubs/sp/800/78/5/final). American Association of Motor Vehicle Administrators. (n.d.). **Mobile Driver License Digital Trust Service**. *AAMVA*. [Service documentation](https://aamva.org/technology/systems/verification-systems/mobile-driver-license-digital-trust-service).
+
+[^preparing-for-cryptographic-failure-ethereum]: Beekhuizen, C., Erdoğan, U., & Alpaslan, D. (2025). **EIP-7951: Precompile for secp256r1 curve support**. *Ethereum Improvement Proposals*. [Technical specification](https://eips.ethereum.org/EIPS/eip-7951). Ethereum Foundation. (2025, November 6). **Fusaka mainnet announcement**. *Ethereum Foundation Blog*. [Official upgrade announcement](https://blog.ethereum.org/2025/11/06/fusaka-mainnet-announcement).
+
+[^preparing-for-cryptographic-failure-dnssec]: Hoffman, P., & Wijngaards, W. C. A. (2012). **Elliptic curve digital signature algorithm (DSA) for DNSSEC** (RFC 6605). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc6605.html). Internet Corporation for Assigned Names and Numbers. (2026). **Proposed Root KSK Algorithm Rollover**. *ICANN*. [Consultation and outcome](https://www.icann.org/en/public-comment/proceeding/proposed-root-ksk-algorithm-rollover-03-02-2026). Internet Assigned Numbers Authority. (n.d.). **Root KSK ceremonies**. *IANA*. [Official ceremony schedule](https://www.iana.org/dnssec/ceremonies), [Scheduled ceremony 65 day 2](https://www.iana.org/dnssec/ceremonies/65-2). Schedules examined December 5, 2026.
+
+[^preparing-for-cryptographic-failure-route53]: Amazon Web Services. (n.d.). **CreateKeySigningKey**. *Amazon Route 53 API Reference*. [API documentation](https://docs.aws.amazon.com/Route53/latest/APIReference/API_CreateKeySigningKey.html).
+
+[^preparing-for-cryptographic-failure-embedded]: Espressif Systems. (n.d.). **Secure Boot**. *ESP-IoT-Solution Programming Guide*. [Model-specific algorithm and provisioning comparison](https://docs.espressif.com/projects/esp-iot-solution/en/latest/security_solution/secure_boot.html); **Secure Boot v2 – ESP32-H2**. *ESP-IDF Programming Guide*. [Manufacturer documentation](https://docs.espressif.com/projects/esp-idf/en/latest/esp32h2/security/secure-boot-v2.html). Model- and version-specific limitations, including errata, must be checked before interpreting capability as suitable deployment.
+
+[^preparing-for-cryptographic-failure-ers]: Internet Engineering Task Force. (2007). **Evidence Record Syntax (ERS)** (RFC 4998). *RFC Editor*. [Protocol specification](https://www.rfc-editor.org/rfc/rfc4998.html).
+
+[^preparing-for-cryptographic-failure-firmware]: Regenscheid, A. (2018). **Platform firmware resiliency guidelines** (NIST SP 800-193). *NIST*. [Official publication](https://csrc.nist.gov/pubs/sp/800/193/final).
+
+[^preparing-for-cryptographic-failure-agility]: National Institute of Standards and Technology. (2026, June 29). **Considerations for achieving crypto agility: Strategies and practices** (NIST CSWP 39, Update 1). *NIST*. [Official publication](https://csrc.nist.gov/pubs/cswp/39/upd1/considerations-for-achieving-crypto-agility/final).
+
+[^preparing-for-cryptographic-failure-smb]: Microsoft. (n.d.). **Overview of Server Message Block signing in Windows**. *Microsoft Learn*. [Technical documentation](https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-signing-overview); **SMB features in Windows and Windows Server**. [Feature and algorithm documentation](https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-feature-descriptions).
+
+[^preparing-for-cryptographic-failure-bluetooth]: Bluetooth Special Interest Group. (n.d.). **Bluetooth Core Specification 6.2: Security Manager Specification**. *Bluetooth SIG*. [LE pairing specification](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-62/out/en/host/security-manager-specification.html); **Security Specification**. [BR/EDR security specification](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-62/out/en/br-edr-controller/security-specification.html).
+
+[^preparing-for-cryptographic-failure-certbot]: Electronic Frontier Foundation. (n.d.). **Using Certbot**. *Certbot Documentation*. [Command-line options](https://eff-certbot.readthedocs.io/en/stable/using.html).
+
+[^preparing-for-cryptographic-failure-cqrp]: Google. (2026). **Chrome Quantum-resistant Root Program Policy, version 1.0.0**. *Chrome Root Programs*. [Official policy](https://googlechrome.github.io/chromerootprogram/cqrp/policy/), [Testing instructions](https://googlechrome.github.io/chromerootprogram/cqrp/testing/).
+
+
+[^preparing-for-cryptographic-failure-us-joint-statement]: Office of the National Cyber Director, National Security Agency, & Cybersecurity and Infrastructure Security Agency. (2026, December 2). **Joint statement on recent advances in cryptographic and cybersecurity capabilities**. [Official statement](https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities), [Official PDF](https://www.whitehouse.gov/wp-content/uploads/2026/12/Encryption-Statement.pdf). Indexed official text was available; the linked CISA page was not retrieved directly.
+
+[^preparing-for-cryptographic-failure-industry-joint-statement]: Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI, & Oracle. (2026, December 2). **Joint statement on transition to post-quantum cryptography**. [OpenAI publication](https://openai.com/index/joint-statement-post-quantum-cryptography/), [Anthropic publication](https://www.anthropic.com/news/joint-statement-post-quantum-cryptography).
+
+[^preparing-for-cryptographic-failure-december-five-statement]: Anthropic & OpenAI. (2026, December 5). [Joint statement URL](https://www.anthropic.com/news/joint-statement-cryptography), supplied but not directly retrievable during this revision. The attribution of independent discoveries is supported by Axios. (2026, December 5). **AI labs confirm key encryption flaws, working with Trump admin to address**. [Contemporary reporting](https://www.axios.com/2026/12/05/openai-anthropic-odni-ai-encryption-fears). This is secondary evidence, not a technical disclosure or independent validation of an attack.
+
+[^preparing-for-cryptographic-failure-ncsc-lattices]: National Cyber Security Centre. (2026, December 1). **NCSC statement on recent post-quantum cryptography research**. [Official statement](https://www.ncsc.gov.uk/sites/default/files/2026-12/NCSC-statement-on-recent-post-quantum-cryptography-research_0.pdf). The indexed statement was available; its assessment concerns the published lattice research, not unspecified subsequent disclosures.
+
+[^preparing-for-cryptographic-failure-openssh-release-notes]: OpenSSH Project. (2023, October 4). **OpenSSH 9.5 release notes**. [Release history](https://www.openssh.org/releasenotes.html).
+
+[^preparing-for-cryptographic-failure-openssh-default-commit]: OpenSSH Project. (2026, December 3 source revision). **upstream: switch default key type generated to ECDSA NISTP384; ok markus@**. Portable commit `5b63da2`, OpenBSD commit `c5bfb4c2067444ca95dd72cc4fd8ddd6e12a15c4`, file `ssh-keygen.c`, revision 1.513. [Source commit](https://github.com/openssh/openssh-portable/commit/5b63da2). The supplied commit capture was examined on December 5; the live commit page was not directly retrievable. See also RuntimeWire. (2026, December 5). [Contemporary reporting](https://runtimewire.com/article/openssh-switches-the-ssh-keygen-default-from-ed25519-to-ecdsa-p-384).
+
+[^preparing-for-cryptographic-failure-ssh-composite-draft]: Internet Engineering Task Force. (2026, November). **Post-Quantum Composite Signatures in SSH** (`draft-ietf-sshm-composite-sigs-01`). [Internet-Draft](https://datatracker.ietf.org/doc/html/draft-ietf-sshm-composite-sigs-01), [Document status](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/01/). A work in progress, not an adopted RFC at the version cited.
