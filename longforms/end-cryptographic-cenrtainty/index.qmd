@@ -36,6 +36,229 @@ This possibility exposes a fundamental characteristic of contemporary digital ci
 
 What happens when those limitations themselves become increasingly difficult to anticipate? The expression **the end of cryptographic certainty** does not imply that cryptography once possessed an unconditional mathematical certainty that it is now about to lose. Rather, it identifies the erosion of an engineering and institutional presumption: that the **security assumptions underlying cryptographic mechanisms will remain sufficiently stable throughout the operational lifetime of the infrastructures built upon them**. The distinction is fundamental to understanding both the recent advances in AI-assisted mathematical research and the architectural transformation that those advances may require.
 
+### A thought experiment: when mathematics eliminates twelve orders of magnitude of computation
+
+To appreciate the distinction between computational progress and mathematical discovery, consider a hypothetical modification of the computational complexity associated with elliptic-curve cryptography.
+
+The conventional security assessment of standardized elliptic curves relies substantially upon the computational cost of solving the elliptic-curve discrete logarithm problem (ECDLP). For a subgroup of order $N\approx2^b$, established generic classical algorithms require a computational work factor of approximately $N^{1/2}$, corresponding to $2^{b/2}$ group operations. Although square-root lower bounds have been established within the classical generic group model, these results do not constitute unconditional complexity lower bounds for every possible algorithm exploiting the concrete algebraic representation of an elliptic curve.
+
+Suppose that a mathematical discovery were to establish a broadly applicable classical algorithm with computational complexity proportional to $N^{1/3}$, without a prohibitive preprocessing requirement or other resource demands that offset its computational advantage. The hypothetical algorithm need not change the mathematical structure of the elliptic curve, the implementation of its cryptographic operations or the computational capacity of the machines available to an adversary. It would instead change the amount of computation required to solve the underlying problem.
+
+The conventional and hypothetical work-factor models can be expressed as
+
+$$
+W_{1/2}(b)=2^{b/2},
+\qquad
+W_{1/3}(b)=2^{b/3}.
+$$
+
+Their ratio is
+
+$$
+R(b)=
+\frac{W_{1/2}(b)}{W_{1/3}(b)}
+=2^{b/6}.
+$$ {#eq-the-end-of-cryptographic-certainty-ecc-complexity-reduction}
+
+For a 256-bit subgroup-order approximation, the corresponding computational work factors are
+
+$$
+2^{128}\approx3.403\times10^{38}
+$$
+
+and
+
+$$
+2^{256/3}\approx4.874\times10^{25}.
+$$
+
+The resulting reduction in modeled computational work is approximately
+
+$$
+R(256)=2^{128/3}
+\approx6.981\times10^{12}.
+$$
+
+A single mathematical discovery could therefore, under these assumptions, reduce the computational work associated with an attack by almost seven trillion times, without requiring any improvement in the computational performance of the underlying hardware.
+
+The corresponding effects upon different standardized elliptic curves are summarized in @tbl-the-end-of-cryptographic-certainty-hypothetical-ecc-complexity.
+
+| Curve | Conventional square-root work factor | Hypothetical cube-root work factor | Reduction in logarithmic work factor |
+|---|---:|---:|---:|
+| P-256 | $2^{128}$ | $2^{85.33}$ | 42.67 bits |
+| P-384 | $2^{192}$ | $2^{128}$ | 64 bits |
+| P-521 | $2^{260.5}$ | $2^{173.67}$ | 86.83 bits |
+
+: Illustrative effects of a hypothetical change from square-root to cube-root computational complexity. The quantities represent normalized logarithmic work factors rather than standardized security classifications or demonstrated cryptanalytic capabilities. {#tbl-the-end-of-cryptographic-certainty-hypothetical-ecc-complexity}
+
+@fig-the-end-of-cryptographic-certainty-ecc-complexity-discontinuity illustrates how a change in the algorithmic complexity exponent alters the relationship between mathematical parameter size and computational security.
+
+```{python}
+#| label: fig-the-end-of-cryptographic-certainty-ecc-complexity-discontinuity
+#| fig-cap: "Logarithmic computational work factors for generic square-root complexity, hypothetical cube-root complexity and the preprocessing complexity associated with the Bernstein–Lange construction. The horizontal reference identifies a normalized 128-bit work factor."
+#| fig-alt: "Three linear complexity functions on a base-two logarithmic scale. The 128-bit work factor intersects square-root complexity at 256 bits and cube-root complexity at 384 bits."
+#| fig-align: center
+#| echo: false
+#| warning: false
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+b = np.linspace(128, 544, 1000)
+
+fig, ax = plt.subplots(figsize=(11, 6))
+
+ax.plot(
+    b, b / 2,
+    linewidth=2.5,
+    label=r"Generic square-root: $2^{b/2}$"
+)
+
+ax.plot(
+    b, b / 3,
+    linewidth=2.5,
+    label=r"Hypothetical cube-root: $2^{b/3}$"
+)
+
+ax.plot(
+    b, 2 * b / 3,
+    linewidth=2,
+    linestyle="--",
+    label=r"Bernstein–Lange preprocessing: $2^{2b/3}$"
+)
+
+ax.axhline(
+    128,
+    color="grey",
+    linestyle=":",
+    linewidth=1.5,
+    label="128-bit work-factor reference"
+)
+
+ax.scatter([256, 384], [128, 128], s=65, zorder=5)
+
+ax.annotate(
+    "P-256: square-root model",
+    (256, 128),
+    xytext=(-10, 25),
+    textcoords="offset points",
+    ha="right",
+    arrowprops={"arrowstyle": "->"}
+)
+
+ax.annotate(
+    "P-384: cube-root model",
+    (384, 128),
+    xytext=(15, -30),
+    textcoords="offset points",
+    arrowprops={"arrowstyle": "->"}
+)
+
+ax.scatter([256], [256 / 3], s=60, zorder=5)
+
+ax.annotate(
+    "P-256: 85.33-bit work factor",
+    (256, 256 / 3),
+    xytext=(15, -25),
+    textcoords="offset points",
+    arrowprops={"arrowstyle": "->"}
+)
+
+for value in [256, 384, 521]:
+    ax.axvline(value, linestyle=":", alpha=0.25)
+
+ax.set_xlabel("Approximate subgroup bit length (b)")
+ax.set_ylabel(r"$\log_2$ computational work")
+ax.set_xticks([128, 192, 256, 384, 521])
+ax.set_xlim(128, 544)
+ax.set_ylim(0, 380)
+ax.grid(alpha=0.15)
+ax.legend(loc="upper left", frameon=False)
+
+fig.tight_layout()
+plt.show()
+```
+
+The thought experiment immediately reveals an important characteristic of parameter enlargement. Under conventional generic attacks, P-256 provides an approximate 128-bit work factor; under the hypothetical cube-root model, achieving the same work-factor scale would require a subgroup order of approximately 384 bits. A mathematical discovery could consequently alter the interpretation of existing parameter-selection policies without making every member of the corresponding cryptographic family practically vulnerable.
+
+#### A historical mathematical precedent
+
+The consideration of cube-root algorithms for discrete logarithms is not a consequence of contemporary artificial intelligence. In 2012, Daniel J. Bernstein and Tanja Lange published *Computing Small Discrete Logarithms Faster*, demonstrating the possibility of reducing the online computational complexity of generic discrete-logarithm calculations through group-specific preprocessing. Their experimental estimates for discrete logarithms in a group of order $N$ involved approximately $1.77N^{1/3}$ online group operations, supported by a table of order $N^{1/3}$ whose construction required approximately $1.24N^{2/3}$ group operations.[^the-end-of-cryptographic-certainty-bernstein-lange-precomputation]
+
+The distinction between the online and preprocessing phases is fundamental. For a group of approximately $2^{256}$ elements, their respective computational scales are
+
+$$
+N^{1/3}\approx2^{85.33},
+\qquad
+N^{2/3}\approx2^{170.67}.
+$$
+
+The preprocessing requirement is therefore substantially greater than the computational work associated with solving an individual discrete logarithm using established square-root methods. The reduction in online complexity cannot be interpreted as an equivalent reduction in the total resources required to perform a first attack.
+
+In 2015, Neal Koblitz and Alfred Menezes examined the implications of a hypothetical cube-root algorithm requiring substantially less preprocessing. In Section 3.2 of their paper *A Riddle Wrapped in an Enigma*, they observed that the difference between square-root and cube-root complexity would change the elliptic-curve parameter size required to obtain a 128-bit computational work factor from approximately 256 to 384 bits.[^the-end-of-cryptographic-certainty-koblitz-menezes-enigma] Their discussion was explicitly speculative. Neither their analysis nor the previously published Bernstein–Lange algorithm establishes the existence of a practical cube-root attack without prohibitive preprocessing against P-256 or other standardized elliptic curves.
+
+The historical importance of these publications lies elsewhere: the possibility that a mathematical discovery could substantially alter established parameter-selection assumptions was recognized well before the emergence of contemporary AI-assisted mathematical research.
+
+#### From mathematical complexity to physical resources
+
+Computational complexity is not itself a measurement of execution time, energy consumption or economic expenditure. Nevertheless, simplified resource models can provide an intuition for the physical significance of a change in algorithmic complexity. Let $W$ denote the number of modeled computational operations, $r$ the effective sustained throughput of a computing infrastructure, expressed in relevant operations per second, and $T$ its idealized execution time:
+
+$$
+T=\frac{W}{r}.
+$$ {#eq-the-end-of-cryptographic-certainty-ecc-work-time}
+
+This formulation assumes that the computation can be executed at the specified aggregate throughput, without additional constraints arising from sequential dependencies, memory, communication, synchronization or preprocessing.
+
+Consider two hypothetical computing infrastructures capable of sustaining $10^{15}$ and $10^{18}$ relevant operations per second, respectively. These rates are deliberately illustrative and must not be interpreted as measured elliptic-curve cryptanalytic performance or as equivalents of conventional floating-point performance benchmarks.
+
+| Computational work factor | Total modeled operations | Duration at $10^{15}$ operations/s | Duration at $10^{18}$ operations/s |
+|---|---:|---:|---:|
+| $2^{128}$ | $3.403\times10^{38}$ | $1.078\times10^{16}$ years | $1.078\times10^{13}$ years |
+| $2^{85.33}$ | $4.874\times10^{25}$ | 1,545 years | 1.545 years |
+| $2^{170.67}$ | $2.376\times10^{51}$ | $7.528\times10^{28}$ years | $7.528\times10^{25}$ years |
+
+: Idealized execution durations under hypothetical sustained computational throughputs. The final row illustrates the scale of the preprocessing requirement associated with the published Bernstein–Lange construction, excluding its additional memory requirements. Calculations use a Julian year of 31,557,600 seconds. {#tbl-the-end-of-cryptographic-certainty-ecc-hypothetical-execution}
+
+The contrast is striking. The first computational model produces durations far beyond any ordinary technological planning horizon, whereas the hypothetical reduction in complexity brings the modeled duration within a range that can at least be discussed in terms of physical infrastructure and institutional resource allocation.
+
+This does not establish that the required throughput is technologically achievable or that the hypothetical algorithm can exploit such throughput. The mathematical operations counted in the complexity expression must first be mapped to an actual implementation, whose arithmetic, memory and communication requirements determine its physical resource consumption. The calculation instead demonstrates that the security consequences of a change in mathematical complexity can exceed those of many successive generations of hardware improvement.
+
+#### The economic interpretation of computational security
+
+A simplified economic model can be constructed by assigning an effective cost $c_{\mathrm{op}}$ to each relevant computational operation:
+
+$$
+C_{\mathrm{compute}}=Wc_{\mathrm{op}}.
+$$
+
+The cost coefficient is not an intrinsic property of the mathematical problem. It depends upon the implementation, hardware architecture, achievable throughput, energy efficiency and economic conditions under which the computation is performed. Similarly, if $\epsilon_{\mathrm{op}}$ denotes the energy consumed per relevant operation, the corresponding computational energy requirement is
+
+$$
+E=W\epsilon_{\mathrm{op}}.
+$$ {#eq-the-end-of-cryptographic-certainty-ecc-computational-energy}
+
+These expressions expose the distinction between mathematical progress and technological progress. Hardware improvements may reduce $c_{\mathrm{op}}$ and $\epsilon_{\mathrm{op}}$, or increase the attainable computational throughput. A mathematical discovery may instead reduce $W$ itself. For example, assigning a hypothetical effective energy cost of one nanojoule per relevant operation gives an energy requirement of approximately 13.5 TWh for $2^{256/3}$ operations. Reducing the effective energy cost to one picojoule would reduce that requirement to approximately 13.5 GWh.
+
+These quantities are sensitivity-analysis results, not estimates of the energy requirements of an existing cryptanalytic algorithm. Their difference illustrates why extrapolation from unrelated computational workloads, such as floating-point computations or cryptocurrency-mining hashes, cannot establish the energy cost of elliptic-curve cryptanalysis.
+
+Moreover, the computational expenditure constitutes only one component of an attack's economic cost. Hardware development, memory infrastructure, communication, physical installation, maintenance, preprocessing and the availability of the necessary technological resources must also be considered.
+
+The more fundamental limitation of a purely economic interpretation concerns the value of the security property being attacked. A private key associated with a narrowly scoped operation may possess limited economic or strategic significance. A key representing a certification authority, a software-release authority or an embedded root of trust may instead participate in an extensive system of delegated authority. Its compromise may create consequences extending across many independently operated infrastructures.
+
+In such cases, the value of a successful attack cannot be assessed exclusively through the value of an individual transaction or protected asset. It must also account for the authority that can subsequently be exercised, the number of relying parties accepting that authority and the persistence of the resulting security consequences.
+
+#### The discontinuity that matters
+
+The preceding calculations establish neither the existence of a new practical attack nor the mathematical foundations of any undisclosed cryptanalytic result. Their purpose is to illustrate the sensitivity of computational security to changes in the algorithms through which the underlying mathematical problems are solved.
+
+A reduction from square-root to cube-root complexity would not necessarily render every elliptic curve immediately insecure. Nevertheless, it would require a substantial reassessment of the security margins associated with different parameter sizes, the adversarial capabilities against which those margins remain adequate and the institutional consequences of their deterioration.
+
+An attack need not become inexpensive, universally applicable or accessible to every adversary before its existence becomes operationally significant. It may be sufficient for the computational resources required to defeat a particular security mechanism to enter the range of capabilities accessible to a relevant, sufficiently motivated adversary.
+
+The resulting security transition may occur without a corresponding transformation of physical computing technology. This is the fundamental distinction upon which the argument of this essay rests: improvements in computational capacity change how much computation can be performed, whereas mathematical discoveries can change how much computation is necessary.
+
+**The security of an infrastructure can deteriorate not because computers have become more powerful, but because mathematics has made their existing power more consequential.**
+
 ### Conditional security: the difference between mathematical truth and computational intractability
 
 Mathematics occupies a distinctive epistemological position among the disciplines upon which technological systems depend. A theorem established through a valid deductive argument remains a consequence of its premises and inference rules independently of subsequent technological developments. A more powerful computer does not invalidate a correctly established mathematical identity, nor does the discovery of a new algorithm invalidate a theorem merely because that theorem was previously difficult to prove.
@@ -4110,3 +4333,7 @@ As of December 4, 2026, no study examined here measures the complete cryptograph
 [^the-end-of-cryptographic-certainty-chromium-variations-backports]: Svitkine, A. (2026, November 21). **Support hybrid PQ seed signatures and key rotation: M156 and M158 backports**. *Chromium Source Repository*. [M156 code review](https://chromium-review.googlesource.com/c/chromium/src/+/8840313), [M158 code review](https://chromium-review.googlesource.com/c/chromium/src/+/8841310).
 
 [^the-end-of-cryptographic-certainty-chrome-november-releases]: Sista, S. (2026, November 23). **Stable Channel Update for Desktop; Extended Stable Update for Desktop**. *Google Chrome Releases*. [Stable release announcement](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_01734282054.html), [Extended Stable release announcement](https://chromereleases.googleblog.com/2026/11/extended-stable-update-for-desktop_01590513949.html).
+
+[^the-end-of-cryptographic-certainty-bernstein-lange-precomputation]: Bernstein, D. J., & Lange, T. (2012). **Computing small discrete logarithms faster**. In S. D. Galbraith & M. Nandi (Eds.), *Progress in Cryptology — INDOCRYPT 2012, Lecture Notes in Computer Science, 7668* (pp. 318–338). Springer. [DOI](https://doi.org/10.1007/978-3-642-34931-7_19), [Open-access manuscript](https://eprint.iacr.org/2012/458).
+
+[^the-end-of-cryptographic-certainty-koblitz-menezes-enigma]: Koblitz, N., & Menezes, A. J. (2016). **A riddle wrapped in an enigma**. *IEEE Security & Privacy, 14*(6), 34–42. [DOI](https://doi.org/10.1109/MSP.2016.120), [Original 2015 preprint](https://eprint.iacr.org/2015/1018).
