@@ -209,11 +209,12 @@ The subsequent post-quantum standardization programme can therefore be interpret
 | December 2016 | NIST initiates PQC standardization | Coordinated selection of quantum-resistant public-key mechanisms |
 | August 13, 2024 | FIPS 203, 204 and 205 finalized | ML-KEM, ML-DSA and SLH-DSA become US standards |
 | October 27, 2026 | NIST IR 8547 finalized | Transition away from quantum-vulnerable mechanisms receives updated guidance |
+| November 21, 2026 | Chromium introduces hybrid Variations seed signatures | Implemented transition towards composite ECDSA P-256 and ML-DSA-44 authentication, with persistent retirement of legacy-only signatures |
 | November 30, 2026 | Anthropic lattice papers and CIRG assessment | New structured-lattice asymptotic result; no concrete improvement established for current NIST parameters |
 | December 2, 2026 | US government and industry statements | Accelerated migration endorsed |
 | December 3, 2026 | NIST statement on recent cryptographic research | Confidence in existing PQC standards reaffirmed; more aggressive deprecation timeline for quantum-vulnerable encryption standards announced |
 
-: Selected developments in computational cryptography and its transition towards post-quantum mechanisms.[^the-end-of-cryptographic-certainty-shannon-secrecy][^the-end-of-cryptographic-certainty-nist-2024][^the-end-of-cryptographic-certainty-nist-transition][^the-end-of-cryptographic-certainty-nist-december-statement] {#tbl-the-end-of-cryptographic-certainty-chronology}
+: Selected developments in computational cryptography and its transition towards post-quantum mechanisms.[^the-end-of-cryptographic-certainty-shannon-secrecy][^the-end-of-cryptographic-certainty-nist-2024][^the-end-of-cryptographic-certainty-nist-transition][^the-end-of-cryptographic-certainty-chromium-variations-pq][^the-end-of-cryptographic-certainty-nist-december-statement] {#tbl-the-end-of-cryptographic-certainty-chronology}
 
 The introduction of post-quantum cryptography is sometimes described as a transition from vulnerable to quantum-resistant mathematics. While useful as a practical characterization of the migration, this formulation conceals the conditional nature of both categories. A post-quantum mechanism is not defined by the proven impossibility of defeating it with quantum computation. Its designation reflects the security assessment of the underlying construction against the relevant known classical and quantum attack methods, under specified parameters and adversarial models.
 
@@ -794,6 +795,59 @@ A significant subsequent development lends additional weight to the hypothesis t
 This is a materially different intervention from a general post-quantum migration recommendation. It establishes a short, algorithm-specific retirement horizon for a widely deployed conventional signature mechanism, while continuing to accommodate other conventional cryptographic constructions during the transition. Since Shor's algorithm applies to both P-256 and P-384, the selective retirement of P-256 cannot be explained solely by their qualitative vulnerability to quantum computation, although differences in conventional security margins, quantum resource requirements and existing security policies may contribute to the decision.
 
 The announcement is therefore consistent with the interpretation advanced by Valsorda, without establishing its mathematical cause. Its evidentiary independence from the governmental assessments and confidential research disclosures is not established, so it cannot be treated as an independent confirmation of the underlying cryptanalytic hypothesis. Google has not disclosed a new algorithm for solving the elliptic-curve discrete logarithm problem, a revised concrete attack complexity, or evidence of practical P-256 private-key recovery. The announced policy constitutes evidence of a changed operational acceptance decision, not proof of a particular cryptanalytic breakthrough. Nor does it establish an equivalent deterioration of Curve25519, secp256k1 or other elliptic-curve constructions.
+
+#### Implementation evidence preceding public disclosure: Chrome's Variations signing transition
+
+A further element of evidence emerges from the public Chromium source-code repository. On November 21, 2026, eleven days before the coordinated US governmental statement, Chromium introduced hybrid post-quantum signatures and key-rotation capabilities for its Variations infrastructure through change 8845209, associated with main-branch commit `a00ee1ef4df5ce08a56a7b68b94b9ac0544d6547`.[^the-end-of-cryptographic-certainty-chromium-variations-pq]
+
+Chrome Variations, also associated with Google's Finch infrastructure, enables the remote distribution of feature configurations and experimental parameters to browser installations. The authenticity of these configuration artifacts, known as Variations seeds, therefore concerns the integrity of an operational control mechanism rather than merely the confidentiality of network communications. Although the configuration service is distinct from the browser's executable-code update mechanism, its authority can influence browser behaviour within the capabilities exposed by the installed software.
+
+The November 21 change introduced three pinned composite verification keys, identified by key IDs 1, 2 and 3, using the Tink profile `COMPOSITE_SIGN_MLDSA_44_ECDSA_P256_TINK_RAW`. The resulting construction combines conventional ECDSA over P-256 with the standardized lattice-based ML-DSA-44 signature scheme. Rather than immediately eliminating the classical algorithm, the transition removes its role as the independently sufficient mathematical foundation of configuration authenticity once the new trust policy becomes effective.
+
+Of particular architectural significance is the mechanism governing the retirement of the original signing authority. During the transitional state, updated clients continue to support the legacy key while advertising their ability to process composite signatures. Once a configuration artifact authenticated through a replacement key has been successfully verified and stored, the client persists the distrust of the legacy key through the `kVariationsLegacySeedKeyDistrusted` state variable. Subsequent artifacts authenticated exclusively through the retired mechanism are rejected, while the browser can retain its previously accepted configuration.
+
+The transition consequently addresses two distinct security requirements: the introduction of a mathematically diversified signature construction and the prevention of subsequent fallback to the original authentication mechanism. The mere coexistence of legacy and post-quantum signatures would not have established the same property, since continued acceptance of legacy-only signatures would preserve the original mathematical failure path.
+
+The implementation also provides several pre-provisioned replacement keys, allowing subsequent changes of signing credentials without necessarily requiring another modification of the browser's executable code. This constitutes credential-level agility within an established cryptographic profile, although it does not independently establish algorithm-level agility or recovery from compromise of every pinned authority.
+
+@fig-the-end-of-cryptographic-certainty-chromium-variations-transition represents the principal trust states involved in this transition.
+
+```{mermaid}
+%%| label: fig-the-end-of-cryptographic-certainty-chromium-variations-transition
+%%| fig-cap: "Conceptual reconstruction of Chrome's November 2026 Variations signing transition. Legacy authentication remains available during initial migration, but successful installation of a hybrid-authenticated configuration establishes persistent distrust of legacy-only signatures."
+%%| fig-alt: "Chrome moves from legacy P-256 authentication to a transitional state supporting legacy and composite keys. Successful verification and storage of a hybrid-signed configuration activates persistent legacy-key distrust. Subsequent legacy-only configurations are rejected."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    A["Legacy authentication: ECDSA P-256"]
+    B["Updated verifier with three pinned composite keys"]
+    C["Transitional acceptance policy"]
+    D{"Hybrid-signed seed successfully verified and stored?"}
+    E["Persist legacy-key distrust"]
+    F["Hybrid-only acceptance policy"]
+    G{"Subsequent seed signature"}
+    H["Accept valid composite signature"]
+    I["Reject legacy-only signature"]
+    J["Retain previously accepted configuration"]
+
+    A --> B --> C --> D
+    D -->|No| C
+    D -->|Yes| E --> F --> G
+    G -->|Valid composite signature| H
+    G -->|Legacy-only signature| I --> J
+```
+
+The temporal characteristics of the change are also relevant. Chromium repository records document backports to the M156 and M158 release branches on November 21, while Google's official release announcements establish that the corresponding Stable and Extended Stable updates began distribution on November 23.[^the-end-of-cryptographic-certainty-chromium-variations-backports][^the-end-of-cryptographic-certainty-chrome-november-releases] These dates precede both Anthropic's November 30 public research release and the December 2 governmental advisory. The chronology must nevertheless distinguish source-code integration, release distribution, server-side activation and effective enforcement by individual client installations; none of these milestones independently establishes universal migration across the deployed browser population.
+
+The evidentiary significance of this development differs from that of the subsequent public statements. A governmental recommendation or an announced algorithm-retirement deadline establishes an institutional position concerning future action. The Chromium repository documents an implemented modification of a specific operational trust mechanism, including the conditions governing the withdrawal of an earlier authentication path.
+
+However, the repository does not establish the mathematical reason motivating the change. The temporal proximity of the implementation, subsequent research disclosures and governmental recommendations is compatible with several explanations, including precautionary migration, changes in internal security assessments and the acceleration of previously planned engineering activities. Establishing an unusually compressed development or release schedule would additionally require comparison with an appropriate historical population of Chromium changes.
+
+The available evidence therefore supports a conclusion concerning operational behaviour rather than an undisclosed cryptanalytic result. Google introduced mathematical diversification and persistent retirement of an existing standalone authentication mechanism before the subsequent public announcements. Neither the implementation change nor its chronology establishes that any particular elliptic curve had become practically vulnerable.
+
+The case is nevertheless important for the broader argument of this article because it demonstrates how the operational acceptance lifetime of a cryptographic mechanism can change independently of the public availability of the mathematical evidence that might inform its reassessment. Moreover, it illustrates several elements of the architecture of renewable digital trust developed in Part IV: pre-provisioned replacement authorities, explicitly governed trust transitions, mathematical diversification, persistent downgrade prevention and preservation of previously accepted operational state.
+
+Its limitations are equally instructive. The introduction of a composite signature scheme does not independently establish that the software-distribution mechanism introducing the new verifier would survive compromise of its own trust anchors, nor that the persisted distrust state could withstand every form of local compromise or rollback. The complete resilience claim must therefore extend beyond the configuration-signing mechanism to the dependencies through which its replacement, enforcement and eventual reconstruction are authorized.
 
 #### The asymmetry between available evidence and available knowledge
 
@@ -4050,3 +4104,9 @@ As of December 4, 2026, no study examined here measures the complete cryptograph
 [^the-end-of-cryptographic-certainty-mov-attack]: Menezes, A. J., Okamoto, T., & Vanstone, S. A. (1993). **Reducing elliptic curve logarithms to logarithms in a finite field**. *IEEE Transactions on Information Theory, 39*(5), 1639–1646. [DOI](https://doi.org/10.1109/18.259647).
 
 [^the-end-of-cryptographic-certainty-smart-anomalous-curves]: Smart, N. P. (1999). **The discrete logarithm problem on elliptic curves of trace one**. *Journal of Cryptology, 12*(3), 193–196. [DOI](https://doi.org/10.1007/s001459900052).
+
+[^the-end-of-cryptographic-certainty-chromium-variations-pq]: Svitkine, A. (2026, November 21). **[Variations] Support hybrid PQ seed signatures and key rotation** (Change 8845209; commit `a00ee1ef4df5ce08a56a7b68b94b9ac0544d6547`). *Chromium Source Repository*. [Code review](https://chromium-review.googlesource.com/c/chromium/src/+/8845209), [Repository record](https://chromium.googlesource.com/chromium/src/ios/+/58ee095057c1d231276757d5292c7e40b1d0a043).
+
+[^the-end-of-cryptographic-certainty-chromium-variations-backports]: Svitkine, A. (2026, November 21). **Support hybrid PQ seed signatures and key rotation: M156 and M158 backports**. *Chromium Source Repository*. [M156 code review](https://chromium-review.googlesource.com/c/chromium/src/+/8840313), [M158 code review](https://chromium-review.googlesource.com/c/chromium/src/+/8841310).
+
+[^the-end-of-cryptographic-certainty-chrome-november-releases]: Sista, S. (2026, November 23). **Stable Channel Update for Desktop; Extended Stable Update for Desktop**. *Google Chrome Releases*. [Stable release announcement](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_01734282054.html), [Extended Stable release announcement](https://chromereleases.googleblog.com/2026/11/extended-stable-update-for-desktop_01590513949.html).
