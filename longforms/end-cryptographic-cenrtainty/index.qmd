@@ -15,7 +15,7 @@ abstract: |
 
   The essay concludes that the architectural requirement for renewable trust does not depend upon establishing that artificial intelligence has introduced an unprecedented historical discontinuity. It remains justified by the conditional nature of computational security and the potentially irreversible consequences of its failure. Neither mathematical diversification nor independent recovery eliminates foundational trust; their purpose is to organize dependencies so that the failure of particular assumptions does not necessarily invalidate every means of preserving or reconstructing legitimate authority. The proposed theory, architecture and analytical measures constitute original contributions rather than empirically validated standards, and their limitations are explicitly distinguished from established mathematical results, observed deployments, conditional resource estimates and unresolved scientific questions. The enduring objective is to decouple, as far as technically possible, the continuity of digital institutions from the presumed permanence of their mathematical foundations.
 date: "2026-12-03"
-date-modified: "2026-12-04"
+date-modified: "2026-12-06"
 categories: [cybersecurity, cryptography, essay, machine learning, quantum computing, 🇬🇧]
 audiences: analyst, researcher, subject-matter-expert, technical specialist
 difficulty: intermediate
@@ -4050,6 +4050,655 @@ The empirical findings therefore qualify, rather than contradict, the main artic
 The most useful interpretation of the current adoption statistics is consequently not that a particular fraction of the Internet has become quantum-safe. It is that a measurable fraction of selected infrastructure populations has acquired an important component of quantum-resistant communication, while other dependencies must still be identified and migrated. Cloudflare's accelerated transition shows that the planned time available for completing that work is already being reassessed in response to new information.
 
 As of December 4, 2026, no study examined here measures the complete cryptographic resilience of the Internet, the enterprise or critical infrastructure. The measurements nevertheless provide an empirical baseline against which future progress can be tested, including whether the current dominant hybrid remains dominant, whether authentication catches up with key establishment, whether the origin gap narrows, and whether revised migration commitments become independently verified outcomes. The distinction between adoption and resilience is not semantic. It determines which security claims the available evidence can actually support.
+
+## Appendix B — Beyond cryptographic agility: renewing trust under protocol constraints
+
+### Bitcoin as an experiment in persistent mathematical dependence
+
+Throughout this essay, the problem of renewable digital trust has been examined primarily through infrastructures in which cryptographic mechanisms can, at least in principle, be replaced. Certification hierarchies can introduce new algorithms, communication protocols can negotiate alternative key-establishment mechanisms, and software-distribution infrastructures can modify their verification policies. Although such transformations may require substantial engineering and institutional coordination, the possibility of modifying the verification infrastructure remains central to their architectural design.
+
+Bitcoin presents a more demanding case. Its mechanisms for establishing transaction authorization operate within a distributed consensus protocol whose modification cannot be undertaken unilaterally by an individual asset owner. The security of the system depends partly upon the stability of its verification rules, while that same stability constrains the introduction of new mathematical foundations of security.
+
+In December 2026, Espresso Systems published **Practical Quantum Safe Bitcoin**, a 56-page research manuscript introducing a framework called introspection signatures, through which hash-based authorization mechanisms can be implemented using the verification capabilities already available in Bitcoin Script.[^the-end-of-cryptographic-certainty-pqsb-paper]
+
+The research provides a constructive counterpart to the cryptanalytic developments examined throughout this essay. Whereas a mathematical discovery may expose weaknesses that an infrastructure's designers did not anticipate, it may also reveal protective capabilities that those designers did not recognize.
+
+Its significance consequently extends beyond the specific objective of protecting Bitcoin against quantum computation. It raises a more general architectural question: can the mathematical foundations of a security property be transformed without replacing the computational infrastructure through which that property is established?
+
+### The distinction between a cryptographic operation and a cryptographic dependency
+
+Bitcoin conventionally authorizes transactions through elliptic-curve signatures, including ECDSA and, for Taproot spending conditions, Schnorr signatures over secp256k1. Their resistance to unauthorized signature generation depends upon the computational difficulty of the elliptic-curve discrete logarithm problem.
+
+However, the mathematical operations implemented by a signature-verification mechanism do not necessarily determine the security assumptions of every construction in which that mechanism participates. Consider an elliptic-curve verification function
+
+$$
+V_{\mathrm{EC}}(Q,M,\sigma)
+\in\{0,1\},
+$$
+
+where $Q$ is a public key, $M$ represents the authenticated message or its digest, and $\sigma$ is a candidate signature.
+
+In its conventional application, the security objective is to prevent an adversary from producing an acceptable signature on an unauthorized message without possessing the corresponding private key. The cryptographic significance of the verification function therefore depends upon assumptions concerning the difficulty of signature forgery. Nevertheless, the verification function also evaluates mathematical relationships among its inputs. Those relationships remain well-defined even in a hypothetical environment in which conventional elliptic-curve signatures have become efficiently forgeable.
+
+A different construction may exploit these relationships without requiring the original signature scheme to remain unforgeable. This distinction is fundamental to PQSB. The construction continues to execute ECDSA verification operations, but its additional authorization mechanism is designed so that the ability to forge conventional ECDSA signatures does not independently establish the ability to forge an introspection signature.
+
+The mathematical operation survives, while its role within the security architecture changes. _The presence of an elliptic-curve operation within a system does not independently establish that every security property of that system depends upon the hardness of elliptic-curve discrete logarithms. The relevant question is whether an adversary capable of defeating the conventional security assumption can also violate the security property established by the complete construction._
+
+### The problem of transaction introspection
+
+Hash-based one-time signatures provide an alternative to signature constructions based upon integer factorization or discrete logarithms. Their security depends upon properties of cryptographic hash functions, including resistance to recovering secret values from commitments and to constructing alternative messages that satisfy the relevant verification conditions.
+
+A conventional Lamport-style signature, for example, associates secret values with the possible bit values of a message digest. Verification recomputes the digest and checks that the disclosed secrets correspond to its constituent bits. This construction encounters a difficulty within the existing Bitcoin Script environment. Although Script can compute hashes of supplied witness data, it does not directly receive the complete transaction being authorized as a byte string upon which arbitrary hash instructions can operate. Its signature-verification instructions compute transaction digests internally but do not expose those digests as ordinary stack values.
+
+Consequently, a hash-based signature verifier cannot simply reproduce its conventional verification procedure within Script. Supplying a purported transaction digest through the witness would not resolve the problem unless the script could independently establish that the supplied value corresponded to the actual transaction.
+
+The architectural constraint is therefore one of authenticated information availability: the verifier possesses cryptographic computation capabilities but lacks a direct interface to the object whose authenticity must be established. PQSB addresses this constraint through a construction in which ECDSA verification establishes relationships between authenticated commitments and the transaction's internally computed digests.
+
+```{mermaid}
+%%| label: fig-the-end-of-cryptographic-certainty-app-b-introspection
+%%| fig-cap: "The distinction between conventional hash-based signature verification and transaction authorization through introspection signatures."
+%%| fig-alt: "Conventional hash-based signatures directly access the message. Bitcoin Script lacks this interface, while introspection signatures use existing ECDSA verification operations to establish a transaction-dependent relationship."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    subgraph C["Conventional hash-based verification"]
+    direction TD
+        M["Message"]
+        H["Message digest"]
+        O["Disclosed secret values"]
+        V["Hash-based verification"]
+
+        M --> H --> V
+        O --> V
+    end
+
+    subgraph B["Introspection signatures"]
+    direction TD
+        T["Bitcoin transaction"]
+        D["Internally computed signature digest"]
+        E["Existing ECDSA verification"]
+        S["Authenticated secret commitments"]
+        P["Transaction-dependent puzzle"]
+        A["Authorization decision"]
+
+        T --> D --> E
+        S --> P
+        E --> P --> A
+    end
+```
+
+The construction illustrates a general possibility of security engineering: where a required verification interface is unavailable, an alternative construction may establish an equivalent or sufficiently related security property through the composition of available operations.
+
+The existence of such a construction, however, must be established mathematically. _It cannot be inferred merely from the presence of the underlying computational primitives._
+
+### Introspection signatures and computational asymmetry
+
+#### The general construction
+
+The conceptual foundation of introspection signatures is a computational asymmetry between the legitimate signer and an adversary that has observed a valid signature.
+
+Consider an idealized construction containing $k$ independently evaluated puzzle conditions. Let $p$ denote the probability that a fresh puzzle candidate satisfies an individual condition. A legitimate signer possessing the necessary secret material can search independently for acceptable candidates for the different conditions. Under the idealized assumptions of independent trials and sufficiently large search budgets, the expected signing work is approximately
+
+$$
+W_{\mathrm{sign}}\approx\frac{k}{p}.
+$$
+
+An adversary attempting to reuse previously disclosed signing material for a different message must instead satisfy all $k$ conditions simultaneously. The corresponding idealized search work is approximately
+
+$$
+W_{\mathrm{forge}}\approx p^{-k}.
+$$
+
+The distinction between additive legitimate signing work and multiplicative adversarial search work establishes the principal computational asymmetry of the construction. For illustration, let $p=2^{-20}$ and $k=7$. The simplified model yields
+
+$$
+W_{\mathrm{sign}}\approx7\cdot2^{20}
+\approx7.34\times10^6,
+$$
+
+whereas
+
+$$
+W_{\mathrm{forge}}\approx2^{140}.
+$$
+
+These expressions describe the idealized puzzle component, not the complete resource requirements or security level of a deployable Bitcoin implementation.
+
+The paper's first construction establishes a security bound in a classical random-oracle model, accounting for the possibility of attacks against the underlying one-time signature scheme and for collisions within the selection process. Its subsequent construction adapts this framework to the more restrictive computational environment of Bitcoin Script.
+
+#### From the abstract construction to Bitcoin Script
+
+The Bitcoin instantiation introduces different success probabilities for legitimate signing and adversarial forgery, since the legitimate signer possesses a larger population of authenticated secret choices than those disclosed by a valid signature.
+
+Let $\theta_{0,i}$ denote the probability that the legitimate signer finds an acceptable witness for the challenge associated with slot $i$, and let $\alpha_i$ bound the corresponding acceptance probability for an adversary restricted to the disclosed signature material and its admissible variants. The ratio
+
+$$
+F_i=\frac{\theta_{0,i}}{\alpha_i}
+$$
+
+characterizes the selection advantage available to the legitimate signer.
+
+The construction therefore derives its efficiency from two different sources: the possibility of searching some puzzle conditions separately, and the larger population of secret choices available to the legitimate signer. Under the conditions specified by Theorem 2 of the paper, the adversarial one-time forgery advantage is bounded by an expression of the form
+
+$$
+\operatorname{Adv}^{1\text{-uf}}_A(Q)
+\leq
+\varepsilon_H(Q)
++
+\varepsilon_\rho(Q)
++
+(Q+1)\prod_{i=1}^{k}\alpha_i.
+$$ {#eq-the-end-of-cryptographic-certainty-app-b-forgery-bound}
+
+Here, $Q$ bounds the adversary's random-oracle queries, $\varepsilon_H$ accounts for the relevant security and simulation conditions of the underlying signature construction, and $\varepsilon_\rho$ accounts for events involving the transaction nonce.
+
+The forgery target associated with the final term can be expressed as
+
+$$
+\beta=
+-\log_2\left(
+\prod_{i=1}^{k}\alpha_i
+\right).
+$$
+
+It is important not to confuse this quantity with an unconditional security strength for the complete implementation. The other terms in the bound, the assumptions of the random-oracle model and the correspondence between the mathematical predicates and actual Script execution remain relevant.
+
+The target $\beta$ characterizes a particular modeled source of forgery resistance; it does not independently establish that every possible attack requires $2^\beta$ elementary computational operations.
+
+#### The distance predicate
+
+The principal computational innovation of PQSB concerns a transaction-dependent distance predicate that can be evaluated efficiently against a population of committed secret scalars. Rather than requiring expensive elliptic-curve arithmetic for every candidate examined during signing, the construction allows the signer to perform much of the search through hash computations and sorted lookups. Elliptic-curve operations are subsequently used to construct the required verification witness.
+
+The distinction is important because reducing the number of candidate evaluations is not the only means of improving computational efficiency. A mathematical reformulation may also change the computational operations required for each candidate. The authors derive an acceptance bound for the more permissive relation actually available through Bitcoin Script, rather than relying exclusively upon the intended abstract distance condition. This is necessary because Script cannot directly inspect all the components of an encoded ECDSA signature.
+
+The proof of Lemma 1, developed in Appendix A of the PQSB manuscript, explicitly permits an adversary capable of computing elliptic-curve discrete logarithms. Its argument concerns the number of transaction-dependent challenge values that can satisfy the verification relationships, rather than the presumed difficulty of recovering an elliptic-curve private key. Consequently, the construction seeks to transform an existing signature verifier into an instrument for establishing a different cryptographic predicate.
+
+### The accelerating economics of defensive mathematical discovery
+
+The PQSB research follows several earlier attempts to introduce quantum-resistant Bitcoin authorization without changing consensus rules. Binohash established an approach to transaction introspection through existing signature-verification capabilities. The Quantum-Safe Bitcoin construction developed by Avihu Levy subsequently demonstrated the feasibility of using such capabilities to establish hash-based transaction authorization.[^the-end-of-cryptographic-certainty-binohash][^the-end-of-cryptographic-certainty-qsb]
+
+The original QSB mainnet demonstration reportedly required approximately 3,100 GPU-hours of signing computation at an approximately 118-bit classical forgery target. Subsequent research and implementation optimization reduced its computational requirements, including work conducted through a publicly organized computational challenge.[^the-end-of-cryptographic-certainty-qsb-optimization]
+
+Fireblocks' Post-Quantum Bitcoin construction, published in December 2026, further reduced the expected signing computation to approximately eight RTX 4090-hours at a 128-bit classical forgery target.[^the-end-of-cryptographic-certainty-pqb] PQSB introduces a different puzzle construction and substantially reduces the reported signing duration.
+
+| Construction | Representative classical forgery target | Reported or estimated signing computation | Evidence type |
+|---|---:|---|---|
+| QSB | Approximately 118 bits | 3,100 GPU-hours | Historical mainnet demonstration |
+| PQB | 128 bits | 8 RTX 4090-hours | Expected signing computation |
+| PQSB Legacy | Approximately 124 bits | 17.1 seconds on Apple M3 | Mean whole-search duration across five runs |
+| PQSB Legacy | Approximately 124 bits | 2.36 seconds on RTX 5090 | Mean whole-search duration across thirty runs |
+
+: Evolution of reported signing computation in selected quantum-resistant Bitcoin constructions. The measurements and projections concern different hardware, parameter sets and computational procedures; their ratios must not be interpreted as controlled algorithmic speedup measurements.[^the-end-of-cryptographic-certainty-pqsb-paper] {#tbl-the-end-of-cryptographic-certainty-app-b-defensive-progress}
+
+The numerical contrast is substantial. Converting 3,100 hours into seconds and dividing by 17.1 seconds yields a reported-duration ratio of approximately $6.5\times10^5$. However, this is not a measurement of the relative number of elementary operations, the energy efficiency or the complete economic cost of the different constructions.
+
+Its significance is instead that a protective capability previously associated with substantial specialized computational expenditure has become experimentally realizable on consumer hardware, while remaining compatible with the existing consensus protocol.
+
+```{python}
+#| label: fig-the-end-of-cryptographic-certainty-app-b-defensive-progress
+#| fig-cap: "Reported signing-computation durations for successive quantum-resistant Bitcoin constructions. Hardware, security targets and measurement methodologies differ; the logarithmic comparison illustrates the evolution of reported computational requirements rather than controlled speedup."
+#| fig-alt: "A logarithmic horizontal bar chart comparing 3100 GPU-hours, eight RTX 4090-hours, 17.1 seconds on Apple M3 and 2.36 seconds on RTX 5090."
+#| fig-align: center
+#| echo: false
+#| warning: false
+
+import matplotlib.pyplot as plt
+
+labels = [
+    "QSB — original demonstration",
+    "PQB — expected RTX 4090",
+    "PQSB — Apple M3",
+    "PQSB — RTX 5090"
+]
+
+seconds = [
+    3100 * 3600,
+    8 * 3600,
+    17.1,
+    2.36
+]
+
+annotations = [
+    "3,100 GPU-hours",
+    "8 hours (expected)",
+    "17.1 s",
+    "2.36 s"
+]
+
+fig, ax = plt.subplots(figsize=(11, 5))
+
+ax.scatter(seconds, labels, s=90, zorder=3)
+
+for label, duration, annotation in zip(
+    labels, seconds, annotations
+):
+    ax.annotate(
+        annotation,
+        (duration, label),
+        xytext=(8, 0),
+        textcoords="offset points",
+        va="center"
+    )
+
+ax.set_xscale("log")
+ax.set_xlim(1, 1e8)
+ax.invert_yaxis()
+ax.set_xlabel("Reported computational duration (seconds)")
+ax.grid(axis="x", which="both", alpha=0.15)
+
+fig.tight_layout()
+plt.show()
+```
+
+The evolution provides a constructive counterpart to the hypothetical cryptanalytic complexity reduction examined in Part I. Mathematical discovery changes both sides of the security relationship: it may reduce the computational work necessary to violate a security property, but it may also reduce the computational work necessary to establish that property. The future consequences of AI-assisted mathematical discovery must therefore be evaluated without assuming that computational advantages will accumulate exclusively on the adversarial side.
+
+### PQSB Legacy and SegWit: security, performance and deployability
+
+The PQSB manuscript introduces two distinct constructions. PQSB Legacy exploits characteristics of legacy Bitcoin Script to provide additional opportunities for the legitimate signer to search individual puzzle conditions. Its computational efficiency is substantial, but its locking scripts are nonstandard under ordinary Bitcoin relay policies.
+
+PQSB SegWit operates within the constraints of standard Pay-to-Witness-Script-Hash (P2WSH) transactions. It is compatible with ordinary relay policies, but the more restrictive computational environment limits the available signing advantage. This distinction demonstrates that consensus validity and operational acceptance are separate properties.
+
+A transaction may be valid under the consensus rules governing block validation while failing to satisfy the policies through which ordinary nodes admit and relay transactions. Its execution may consequently depend upon additional coordination with a miner. The concrete parameter sets reported in the paper are summarized in @tbl-the-end-of-cryptographic-certainty-app-b-pqsb-benchmarks.
+
+| Construction | Classical forgery target | Expected search trials | Script size | Counted operations | RTX 5090 solver time |
+|---|---:|---:|---:|---:|---|
+| SegWit | 80.09 bits | $2^{31.79}$ | 1,985 B | 201 | 0.30 s |
+| SegWit | 88.09 bits | $2^{39.79}$ | 1,985 B | 201 | 157.5 s |
+| SegWit | 91.42 bits | $2^{42.64}$ | 2,629 B | 201 | Approximately 30 min |
+| Legacy | Approximately 124 bits | $2^{28.71}$ | 9,987 B | 199 | 0.76 s |
+| Legacy | Approximately 132 bits | $2^{35.15}$ | 10,000 B | 199 | 12.6 s |
+| Legacy | Approximately 140 bits | $2^{41.27}$ | 9,995 B | 198 | 14.1 min, projected |
+
+: Selected PQSB configurations, adapted from Table 2 and Section 8.1 of the original manuscript. Search trials do not represent identical computational operations across the two constructions. The reported durations exclude final witness construction; the 140-bit configuration was not experimentally completed.[^the-end-of-cryptographic-certainty-pqsb-paper] {#tbl-the-end-of-cryptographic-certainty-app-b-pqsb-benchmarks}
+
+The experimental results also reveal substantial variability. The five 124-bit Legacy experiments conducted on an Apple M3 laptop produced whole-search durations ranging from 10.4 to 23.5 seconds, with a mean of 17.1 seconds. These observations concern stochastic search processes rather than deterministic execution-time guarantees.
+
+The Legacy construction's performance advantage must also be considered alongside its operational constraints. Its approximately 124-bit configuration approaches the 10,000-byte consensus script-size limit, and its funding and spending transactions are nonstandard for ordinary relay.
+
+Conversely, the SegWit constructions exhaust the 201-counted-operation allowance of their selected Script environment while remaining within standard P2WSH relay constraints. The resulting design space is characterized by competing requirements rather than a single optimal parameter choice.
+
+```{python}
+#| label: fig-the-end-of-cryptographic-certainty-app-b-security-performance
+#| fig-cap: "Classical forgery targets and reported RTX 5090 solver durations for selected PQSB configurations. The approximately 140-bit Legacy configuration is a projection."
+#| fig-alt: "A logarithmic scatter plot comparing the performance and forgery targets of PQSB Legacy and SegWit configurations, with the projected 140-bit configuration distinguished from measured results."
+#| fig-align: center
+#| echo: false
+#| warning: false
+
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(10, 6))
+
+ax.scatter(
+    [80.09, 88.09, 91.42],
+    [0.30, 157.5, 1800],
+    s=85,
+    label="SegWit — measured"
+)
+
+ax.scatter(
+    [124, 132],
+    [0.76, 12.6],
+    s=85,
+    label="Legacy — measured"
+)
+
+ax.scatter(
+    [140],
+    [846],
+    marker="D",
+    facecolors="none",
+    edgecolors="black",
+    s=85,
+    label="Legacy — projected"
+)
+
+ax.set_yscale("log")
+ax.set_xlabel("Classical forgery target (bits)")
+ax.set_ylabel("Solver search duration (seconds)")
+ax.grid(alpha=0.15, which="both")
+ax.legend(frameon=False)
+
+fig.tight_layout()
+plt.show()
+```
+
+The appropriate architectural interpretation is that the introduction of a cryptographic mechanism must satisfy not only mathematical security objectives, but also computational, protocol and operational constraints.
+
+A cryptographically valid replacement that cannot be deployed through the infrastructure's normal operational processes may require compensating organizational arrangements. Such arrangements become part of the complete system's security and availability dependencies.
+
+### State-dependent cryptographic security
+
+#### The distinction between protection at rest and in flight
+
+One of the most significant aspects of PQSB concerns the variation of its cryptographic security properties across the operational lifecycle of a protected asset. Before an owner initiates a spending transaction, the secret material underlying the hash-based authorization mechanism has not been disclosed. The adversary must therefore recover appropriate secret values or otherwise defeat the relevant commitment mechanism.
+
+The paper estimates this resistance at approximately 150 bits of classical security, taking into account the existence of multiple commitments based upon 160-bit hash outputs. Its approximate success bound for an adversary making $Q$ hash evaluations has the form
+
+$$
+P_{\mathrm{rest}}(Q)
+\lesssim
+Q E 2^{-159},
+$$
+
+where $E$ counts the relevant committed values and hash-chain links.
+
+The resulting estimate accounts for a population of possible targets rather than assigning the complete 160-bit output length to the resistance of the construction.
+
+When an authorized transaction is disclosed, however, part of the one-time signing material becomes available to the adversary. The relevant attack changes: instead of recovering previously hidden commitments, the adversary may attempt to reuse disclosed material within an unauthorized transaction satisfying the introspection predicates. The estimated forgery resistance during this period depends upon the selected construction and parameters.
+
+Once the transaction has been confirmed, a conflicting transaction spending the same output cannot ordinarily be accepted into the same valid chain. The subsequent security assessment must instead consider the conditions under which a blockchain reorganization could invalidate the original confirmation.
+
+```{mermaid}
+%%| label: fig-the-end-of-cryptographic-certainty-app-b-state-dependent-security
+%%| fig-cap: "State-dependent cryptographic security in PQSB. The relevant security property and adversarial information change when the one-time signing material is disclosed."
+%%| fig-alt: "A funded output is protected at rest. Signature disclosure creates a temporary in-flight forgery exposure, followed by transaction confirmation and residual blockchain reorganization considerations."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    A["Funded output: undisclosed commitments"]
+    B["At-rest hash-based protection"]
+    C["Authorized signature disclosure"]
+    D["In-flight forgery exposure"]
+    E["Transaction confirmation"]
+    F["Output spent in current valid chain"]
+    G["Residual reorganization exposure"]
+
+    A --> B --> C --> D --> E --> F --> G
+```
+
+Importantly, both concrete PQSB constructions additionally require an ordinary owner-controlled ECDSA signature. Their authorization policy therefore combines the conventional and hash-based mechanisms.
+
+Subject to the correctness of that composition and its shared dependencies, the inability to forge either required authentication component is sufficient to prevent unauthorized spending. The approximately 150-bit at-rest and parameter-dependent in-flight figures characterize the additional hash-based protection rather than a simple numerical sum of the security strengths of both mechanisms.
+
+#### Security as a lifecycle property
+
+The distinction suggests a generalization of the cryptographic dependency models developed in the main essay. Let $s(t)$ denote the operational state of an infrastructure at time $t$, $\mathcal I_A(t)$ the information available to an adversary, and $\mathcal H_t$ the mathematical assumptions considered adequate at that time. A security assessment can then be represented conceptually as
+
+$$
+\beta(t)=
+\mathsf{Assess}
+\left(
+s(t),
+\mathcal I_A(t),
+\mathcal H_t
+\right).
+$$ {#eq-the-end-of-cryptographic-certainty-app-b-state-security}
+
+The notation does not establish that heterogeneous security properties can always be reduced to a single numerical work factor. Its purpose is to make explicit that the security assessment depends upon the operational state and information disclosed by the system, as well as upon the mathematical mechanisms themselves.
+
+PQSB provides a concrete example in which the change in security assessment is not caused by a new mathematical discovery or an increase in adversarial computational resources. It is caused by an authorized operational transition that changes the information available to the adversary.
+
+### Stochastic confirmation intervals and temporal exposure
+
+The in-flight security of a Bitcoin transaction cannot be assessed independently of the duration for which its disclosed signing material remains operationally useful.
+
+Bitcoin's approximately ten-minute mean block interval does not establish a ten-minute maximum exposure period. Under an idealized homogeneous Poisson model, with mean block interarrival time $\tau=600$ seconds, the waiting time $T$ for the next block is exponentially distributed:
+
+$$
+\Pr(T>t)=e^{-t/\tau}.
+$$
+
+The corresponding waiting-time quantile is
+
+$$
+t_q=-\tau\ln(1-q).
+$$
+
+For representative probabilities, the resulting waiting times are those shown in @tbl-the-end-of-cryptographic-certainty-app-b-confirmation-quantiles.
+
+| Quantile | Waiting time |
+|---|---:|
+| 50% | 6.93 min |
+| 90% | 23.03 min |
+| 95% | 29.96 min |
+| 99% | 46.05 min |
+| 99.9% | 69.08 min |
+
+: Quantiles of an idealized exponential block-interarrival distribution with a ten-minute mean. These are analytical values, not empirical transaction-confirmation statistics. {#tbl-the-end-of-cryptographic-certainty-app-b-confirmation-quantiles}
+
+```{python}
+#| label: fig-the-end-of-cryptographic-certainty-app-b-confirmation
+#| fig-cap: "Probability that the next Bitcoin block has not arrived after a specified interval, under a homogeneous Poisson model with a ten-minute mean block interval."
+#| fig-alt: "An exponentially decreasing survival probability showing that the waiting interval may extend substantially beyond ten minutes."
+#| fig-align: center
+#| echo: false
+#| warning: false
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+minutes = np.linspace(0, 80, 500)
+survival = np.exp(-minutes / 10)
+
+fig, ax = plt.subplots(figsize=(10, 5))
+
+ax.plot(minutes, survival * 100, linewidth=2.5)
+
+for t in [10, 30, 60]:
+    y = 100 * np.exp(-t / 10)
+    ax.scatter([t], [y], zorder=3)
+    ax.annotate(
+        f"{y:.2f}%",
+        (t, y),
+        xytext=(8, 8),
+        textcoords="offset points"
+    )
+
+ax.set_xlabel("Elapsed time (minutes)")
+ax.set_ylabel("Probability of continued waiting (%)")
+ax.set_ylim(0, 105)
+ax.grid(alpha=0.15)
+
+fig.tight_layout()
+plt.show()
+```
+
+The actual transaction-confirmation interval is more complicated than this model. A transaction need not be included in the next block, and its inclusion may depend upon fee policies, network propagation, miner selection and other operational conditions. The simple model nevertheless establishes an important distinction: the duration of a vulnerable operational state may itself be uncertain.
+
+This observation complements the generalized Mosca framework developed in the main article. Whereas Mosca's inequality concerns the relationship between protection requirements, migration duration and a possible cryptanalytic failure horizon, the PQSB case additionally illustrates security properties whose required protection horizon varies according to the execution of an operational process.
+
+A complete assessment must therefore consider not only the expected duration of the relevant state but also the consequences associated with extended exposure and the mechanisms available for limiting it.
+
+### Classical and quantum resource requirements
+
+The distinction between classical and quantum security remains essential. The introspection-signature construction is designed to avoid reliance upon the computational hardness of elliptic-curve discrete logarithms for its additional authentication component. Its residual mathematical security nevertheless depends upon cryptographic commitments and search-related properties.
+
+Under an idealized unstructured search model, a classical search problem with work-factor scale $2^\beta$ has a corresponding Grover query-complexity scale of approximately
+
+$$
+W_{\mathrm{quantum}}\asymp2^{\beta/2}.
+$$
+
+For selected PQSB targets, these normalized scales are:
+
+| Modeled protection | Classical work-factor scale | Idealized quantum search-query scale |
+|---|---|---|
+| SegWit 80.09-bit target | $2^{80.09}$ | $2^{40.045}$ |
+| SegWit 88.09-bit target | $2^{88.09}$ | $2^{44.045}$ |
+| SegWit 91.42-bit target | $2^{91.42}$ | $2^{45.71}$ |
+| Legacy 124-bit target | $2^{124}$ | $2^{62}$ |
+| Approximate at-rest protection | $2^{150}$ | $2^{75}$ |
+
+: Normalized classical work factors and illustrative Grover query-complexity scales. These are not quantum gate counts, physical resource estimates, or established quantum-security bounds for the complete constructions. {#tbl-the-end-of-cryptographic-certainty-app-b-quantum-scales}
+
+The quantum interpretation requires substantial qualifications. Each quantum oracle evaluation must implement the relevant verification predicate reversibly, introducing additional circuit-depth, logical-qubit and error-correction requirements. Moreover, parallel quantum search does not generally provide the same linear reduction in sequential execution time as independently parallelized classical search. Most importantly, the paper's formal security analysis uses classical random-oracle interfaces. The machine-checked results must not therefore be interpreted as a complete quantum security proof.
+
+The relevant quantum resource requirements remain an open research question, especially for lower-security SegWit configurations and their variable in-flight exposure intervals.
+
+### Economic security and the limitations of opportunity-cost models
+
+The authors additionally estimate the economic significance of forgery by comparing its computational work with Bitcoin mining. Their model assumes approximately $2^{79.04}$ Bitcoin header-hash trials per block and a block subsidy of 3.125 BTC. It further assumes that a modeled forgery trial consumes computational resources comparable to two mining-header hash evaluations.
+
+Under this model, the reported opportunity cost of an expected forgery at the 91.42-bit target is approximately 33,000 BTC in block subsidies, while the corresponding estimate for the 88.09-bit target is approximately 3,300 BTC. At the approximately 124-bit Legacy target, the same comparison produces a hypothetical opportunity cost exceeding the total Bitcoin supply many times over.
+
+These results provide an intuition for the scale of the modeled classical computation. They do not establish unconditional economic deterrence. The comparison depends upon several assumptions: that the relevant computational operations can be priced through equivalent mining capacity, that an adversary possesses a meaningful alternative mining opportunity, that its objectives can be expressed through monetary return, and that no alternative algorithm substantially changes the cost of the computation.
+
+Mining hardware is also optimized for a specific computational workload. The fact that two processes both evaluate cryptographic hashes does not independently establish that they possess equivalent hardware efficiency, memory requirements or achievable parallelism.
+
+Furthermore, the value of violating a security property is not necessarily equal to the direct monetary value of the protected asset. Strategic disruption, institutional destabilization and the indirect consequences of unauthorized control may produce adversarial incentives that differ substantially from those assumed by a direct financial opportunity-cost model.
+
+The estimates should consequently be interpreted as conditional economic comparisons, not as mathematical lower bounds on the cost of an adversarial operation. The distinction reinforces an argument developed throughout the essay: economic infeasibility is an operational security assessment whose validity depends upon both computational and institutional conditions.
+
+### Machine-checked mathematics and the limits of implementation assurance
+
+The PQSB paper is accompanied by two Lean 4 developments. The `introspection-lean` development uses VCVio to formalize several game-based security statements, while `pqsb-lean` uses Mathlib to formalize mathematical relationships, combinatorial counts and selected resource calculations.
+
+Appendix G reports that the developments build with Lean 4.36.0, contain no `sorry` declarations and depend only upon the three standard axioms used by Lean. The scope of the formalization is substantial, but its boundaries are equally significant.
+
+| Component | Status reported in Appendix G |
+|---|---|
+| Single-round introspection-signature security theorem | Machine-checked |
+| Retry-related security results | Machine-checked with stated finite-model qualifications |
+| Commit-and-reveal security for plain commitments | Machine-checked |
+| Commit-and-reveal security for the complete hash-chain constructions | Not fully formalized |
+| Theorem 2 without hidden inputs | Machine-checked |
+| Distance-predicate algebra and acceptance counts | Machine-checked |
+| Selected SegWit combinatorial and forgery-target calculations | Machine-checked under stated assumptions |
+| Correspondence between complete SegWit Script execution and the abstract pool rule | Not machine-checked |
+| Legacy Script implementation-soundness lemma | Not machine-checked |
+| Complete composition of the relevant security theorems | Not established by a single formal theorem |
+| Complete nonce-model correspondence with benchmarked implementations | Not established |
+| Economic security and quantum attack estimates | Not formalized |
+
+: Selected scope and limitations of the Lean formalizations accompanying PQSB, based on Appendix G of the research manuscript.[^the-end-of-cryptographic-certainty-pqsb-paper] {#tbl-the-end-of-cryptographic-certainty-app-b-formalization}
+
+Of particular importance is the distinction between the formal signing algorithm and the measured implementation. The formal construction uses uniformly sampled 256-bit nonces carried in transaction outputs. The measured implementations instead vary transaction locktime and sequence fields. Section 8.1 explicitly states that these experiments lie outside the nonce model used by the security proof, while Remark 3 discusses possible implications without providing a verified resolution.
+
+The reported performance measurements therefore cannot simply be combined with the formal security results as though both concerned an identical implementation. A complete assurance argument would require establishing the correspondence among the formal signing algorithm, the concrete nonce-generation procedure, the implemented verification predicates, the semantics of Bitcoin Script and the cryptographic assumptions supporting the complete construction.
+
+```{mermaid}
+%%| label: fig-the-end-of-cryptographic-certainty-app-b-assurance
+%%| fig-cap: "The distinction between verified mathematical components and complete implementation assurance."
+%%| fig-alt: "Machine-checked mathematical theorems and experimentally demonstrated implementations are connected through additional correspondence obligations that have not all been formally discharged."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    A["Mathematical security model"]
+    B["Machine-checked theorems"]
+    C["Composition of security results"]
+    D["Correspondence with Script semantics"]
+    E["Concrete signing implementation"]
+    F["Nonce-model correspondence"]
+    G["Experimental execution evidence"]
+    H["End-to-end assurance claim"]
+
+    A --> B --> C --> D --> H
+    E --> F --> D
+    E --> G --> H
+```
+
+The diagram represents an assurance structure rather than a claim that all its obligations have been satisfied. _A machine-checked theorem establishes the validity of a proposition within its formal model. The security of a deployed infrastructure additionally requires justified correspondence between that model, the remaining mathematical assumptions, the implementation, its execution environment and the operational processes through which the protected property is maintained._
+
+The PQSB manuscript is particularly valuable because its authors explicitly identify several of these boundaries. Such disclosure improves the interpretability of the research rather than diminishing the significance of the verified mathematical results.
+
+### Mainnet experiments and the distinction between feasibility and security
+
+The paper reports multiple successful spending transactions on the Bitcoin main network.
+
+| Block | Experiment |
+|---:|---|
+| 978,456 | Earlier SegWit construction without pins |
+| 978,542 | SegWit construction at an approximately 88-bit target |
+| 978,560 | Legacy construction at an approximately 124-bit target |
+| 978,653 | SegWit construction at a 91.42-bit target |
+
+: Mainnet spending experiments documented in the PQSB manuscript, with transaction references supplied in its bibliography.[^the-end-of-cryptographic-certainty-pqsb-mainnet] {#tbl-the-end-of-cryptographic-certainty-app-b-mainnet}
+
+The Legacy funding and spending transactions required direct inclusion by MARA Pool because of their nonstandard relay characteristics. The SegWit construction instead demonstrates compatibility with ordinary network-relay constraints. The experiments provide evidence that the specified transaction constructions can be executed under existing Bitcoin consensus rules. They also support the authors' resource and performance observations for the tested configurations.
+
+Nevertheless, successful execution is not equivalent to demonstrated adversarial security. The acceptance of an authorized transaction establishes the existence of an execution satisfying the relevant verification conditions. Security requires a substantially different proposition concerning the inability of an adversary to produce unauthorized executions within a specified model.
+
+The distinction mirrors the general separation between functional correctness and security assurance developed elsewhere in this essay.
+
+### The migration paradox: establishing future protection through existing authority
+
+Even if the PQSB constructions were to achieve their intended security properties, their existence would not automatically protect the existing Bitcoin asset population. Assets must first be placed under the alternative spending conditions through transactions authorized by their current security mechanisms. Where those mechanisms rely upon elliptic-curve signatures, migration initially remains dependent upon the mathematical assumptions whose eventual deterioration motivates the migration.
+
+The resulting problem is not specific to Bitcoin. A firmware-verification system may need to authenticate an update introducing a replacement root of trust through its existing signing authority. A certification infrastructure may need to establish a successor trust hierarchy through an already accepted authority. An industrial controller may require an authenticated configuration change before it can enforce a stronger cryptographic policy.
+
+In each case, the transition to a future security state may depend upon the continued adequacy of the existing state. Let $A_{\mathrm{old}}$ denote the security assumptions supporting the original authority, and let $A_{\mathrm{new}}$ denote those supporting the intended successor mechanism. A transition authenticated exclusively through the original authority has the conceptual structure
+
+$$
+\mathcal S_{\mathrm{old}}
+\xrightarrow{A_{\mathrm{old}}}
+\mathcal S_{\mathrm{new}}.
+$$
+
+The security of the successor state does not establish the legitimacy of the transition through which it was reached. If $A_{\mathrm{old}}$ becomes inadequate before migration has occurred, an adversary may be able to interfere with the establishment of the successor state, even where $A_{\mathrm{new}}$ remains adequate. Moreover, assets whose legitimate owners no longer possess the credentials required to authorize a migration cannot necessarily be transferred to a replacement mechanism.
+
+This is an instance of the finite surviving trust base examined in Part V: the existence of a technically adequate successor mechanism does not independently establish the existence of a legitimate path towards it.
+
+### Transitional protection versus structural migration
+
+PQSB provides a means of establishing alternative authorization conditions under the existing protocol rules. It does not eliminate the potential advantages of introducing native post-quantum signature verification through a future consensus modification.
+
+The two approaches address different architectural constraints.
+
+| Dimension | Transitional introspection signatures | Native post-quantum signature support |
+|---|---|---|
+| Consensus modification | Not required for the proposed constructions | Required for a new consensus-level verification capability |
+| Migration authority | Individual asset owners, subject to existing spending conditions | Protocol ecosystem and individual asset owners |
+| Verification mechanism | Recomposition of existing Script operations | Dedicated post-quantum verification |
+| Signing computation | Transaction-dependent search | Construction-dependent conventional signing procedure |
+| Credential lifecycle | One-time hash-based authorization in PQSB | Potentially reusable, depending upon the selected scheme |
+| Operational limitations | Script constraints, relay policies and parameter trade-offs | Upgrade coordination and implementation qualification |
+| Protection of existing assets | Requires migration | Also requires a legitimate migration mechanism |
+
+: Comparison of transitional cryptographic repurposing and structural protocol-level migration. Native post-quantum support remains dependent upon the properties of the eventual standardized and implemented construction. {#tbl-the-end-of-cryptographic-certainty-app-b-migration-strategies}
+
+The availability of a transitional mechanism can be valuable where structural migration requires substantial institutional coordination. However, the transitional construction may introduce additional operational costs or restrictions that justify its subsequent replacement. _Cryptographic resilience therefore concerns not merely the existence of a secure target configuration, but also the availability of defensible intermediate states through which the infrastructure can move towards it._
+
+### Cryptographic repurposing as an architectural resilience strategy
+
+The preceding analysis suggests a broader interpretation of cryptographic agility. Conventional agility concerns the ability to change cryptographic parameters, replace algorithms or modify their combinations within an infrastructure.
+
+PQSB illustrates an additional possibility: the discovery of new security constructions through the repurposing of existing computational and verification capabilities. Let $\mathcal V$ denote the set of verification operations available within an infrastructure, and let $\mathcal C(\mathcal V)$ denote the admissible constructions that can be formed from those operations under the infrastructure's computational and operational constraints. Cryptographic repurposing seeks a construction
+
+$$
+c^\star\in\mathcal C(\mathcal V)
+$$
+
+such that a required security property $P$ remains defensible under a set of surviving assumptions $S$, despite the inadequacy of an assumption upon which the infrastructure's original construction depended.
+
+This is a conceptual architectural formulation rather than a theorem establishing that such a construction must exist. The relevant design space may be severely restricted by the semantics of the available verification operations, their ability to access authenticated information, the representation of their inputs, their computational resources and the admissible state transitions of the infrastructure.
+
+Nevertheless, the PQSB case demonstrates that this design space need not be exhausted by the conventional purposes for which the available operations were originally introduced. The proposed architecture of continuous cryptographic resilience can consequently distinguish four related forms of adaptation.
+
+| Form of adaptation | Principal transformation |
+|---|---|
+| Parametric agility | Changes the dimensions or parameters of an existing mathematical construction |
+| Algorithmic agility | Replaces the cryptographic construction |
+| Compositional agility | Changes how several mechanisms jointly establish a security property |
+| Cryptographic repurposing | Changes the security semantics established through existing verification capabilities |
+
+: Proposed classification of cryptographic adaptation mechanisms. The categories are analytical distinctions and may overlap in concrete systems. {#tbl-the-end-of-cryptographic-certainty-app-b-adaptation}
+
+Cryptographic repurposing may be understood as a particularly constrained form of compositional agility: the available computational operations remain fixed, while the construction through which their collective security significance is established changes. This possibility is relevant to other long-lived infrastructures whose verification mechanisms cannot readily be modified.
+
+Embedded secure-boot environments, industrial controllers, proprietary communication systems and hardware-based roots of trust may possess computational capabilities that could support additional security mechanisms through appropriately designed compositions. The feasibility of such arrangements must, however, be established separately for each environment.
+
+The existence of PQSB does not establish that an immutable industrial verification mechanism can necessarily be transformed into a post-quantum verifier. It establishes a narrower and more valuable proposition: the security capabilities of a constrained computational infrastructure cannot always be inferred exclusively from the conventional security purposes of its available operations.
+
+### Implications for the theory of renewable digital trust
+
+The PQSB case complements the preceding empirical appendix. Appendix A examines the deployment of post-quantum mechanisms through coordinated changes to protocols, implementations, certification hierarchies and operational policies. The present appendix examines the possibility of introducing alternative security foundations where modification of the underlying protocol is constrained. Together, the two cases expose different dimensions of the same architectural problem.
+
+An infrastructure may require mathematical diversification, controlled transitions and independent mechanisms for reconstructing legitimate authority. However, its capacity to establish those capabilities depends not only upon the availability of suitable cryptographic algorithms, but also upon the expressive and operational possibilities of its existing verification environment. Mathematical discovery may expand those possibilities.
+
+This observation introduces an important symmetry into the central argument of the essay. AI-assisted mathematical research may reveal algorithms that undermine existing computational security assessments; it may also contribute to the discovery of defensive constructions whose existence was not previously recognized.
+
+The resulting transformation cannot be interpreted solely as an acceleration of cryptographic deterioration. It concerns a potentially changing relationship between mathematical knowledge and the population of security properties that technological infrastructures can establish.
+
+The PQSB research also illustrates the continuing necessity of evidentiary discipline. Its mathematical results, machine-checked components, experimental implementations, performance measurements, economic estimates and quantum-security considerations possess different levels and forms of assurance. The significance of the construction does not justify treating those categories as interchangeable.
+
+The present appendix has not independently rebuilt the Lean developments, audited the experimental implementations or verified the reported mainnet transactions against an independently operated Bitcoin node. The quantitative comparisons derive from the published manuscript, while the stochastic confirmation model and the broader architectural classification constitute analytical extensions developed here.
+
+The available evidence therefore supports the investigation of cryptographic repurposing as an additional resilience strategy, without establishing that the experimental PQSB software is suitable for production custody or that its complete security properties have been verified.
+
+The deeper implication is that the mathematical foundations of a security property need not always coincide with the conventional mathematical purposes of the operations through which it is established.
+
+**Renewable digital trust requires the capacity not only to replace inadequate mathematical mechanisms, but also to discover new ways of establishing defensible security properties within the infrastructures that must survive their deterioration.**
 
 [^the-end-of-cryptographic-certainty-rsa]: Rivest, R. L., Shamir, A., & Adleman, L. (1978). **A method for obtaining digital signatures and public-key cryptosystems**. *Communications of the ACM, 21*(2), 120–126. [DOI](https://doi.org/10.1145/359340.359342). Earlier version: Rivest, R. L., Shamir, A., & Adleman, L. (1977). **A method for obtaining digital signatures and public-key cryptosystems** (MIT/LCS/TM-82). *MIT Laboratory for Computer Science*. [Technical report](https://dspace.mit.edu/entities/publication/a2e09fea-6f05-48a5-9ce9-5073dfcde567).
 
