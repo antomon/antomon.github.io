@@ -95,70 +95,181 @@ The corresponding effects upon different standardized elliptic curves are summar
 
 ```{python}
 #| label: fig-the-end-of-cryptographic-certainty-ecc-complexity-discontinuity
-#| fig-cap: "Generic and hypothetical ECDLP work factors, with the Bernstein–Lange preprocessing scale and the 128-bit reference. The second panel shows the modeled reduction in work at three standardized parameter sizes. This is a thought experiment, not an established attack."
-#| fig-alt: "Three complexity curves and a 128-bit reference show that P-256 under square-root complexity and P-384 under hypothetical cube-root complexity have the same normalized work factor. Three bars quantify the hypothetical reduction for P-256, P-384 and P-521."
+#| fig-cap: "Generic and hypothetical ECDLP work factors, with the Bernstein–Lange preprocessing term and curve-specific reference points. The right-hand panel summarizes the implied reductions for P-256, P-384 and P-521 under a hypothetical change from square-root to cube-root complexity."
+#| fig-alt: "A two-panel infographic. The left panel compares square-root, cube-root and Bernstein–Lange preprocessing work factors as functions of subgroup size, with highlighted reference points for P-256, P-384 and P-521. The right panel shows the corresponding reductions in logarithmic work factor for the three curves."
 #| fig-align: center
 #| echo: false
 #| warning: false
-#| fig-dpi: 180
 
 import numpy as np
-import matplotlib as mpl
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-# Local, reproducible editorial theme; no global style leakage.
-with mpl.rc_context():
-    sns.set_theme(style="whitegrid", context="notebook", font="DejaVu Sans",
-                  rc={"axes.spines.top": False, "axes.spines.right": False,
-                      "axes.edgecolor": "#CBD5E1", "grid.color": "#E2E8F0",
-                      "grid.linewidth": 0.7, "axes.labelcolor": "#334155",
-                      "xtick.color": "#475569", "ytick.color": "#475569",
-                      "text.color": "#172B4D", "axes.titleweight": "bold",
-                      "figure.facecolor": "white", "axes.facecolor": "white",
-                      "font.size": 11, "savefig.facecolor": "white"})
-    navy, teal, amber, slate = "#254B76", "#087F8C", "#B65C20", "#64748B"
-    def heading(fig, kicker, title, subtitle):
-        fig.text(0.06, 0.97, kicker.upper(), fontsize=10, color=teal, weight="bold", va="top")
-        fig.text(0.06, 0.925, title, fontsize=22, weight="bold", va="top")
-        fig.text(0.06, 0.87, subtitle, fontsize=11, color=slate, va="top")
-    def note(fig, text):
-        fig.text(0.06, 0.025, text, fontsize=9, color=slate, va="bottom", linespacing=1.4)
-    def panel(ax, title):
-        ax.set_title(title, loc="left", fontsize=12, pad=13)
-        ax.set_axisbelow(True)
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(12, 6.7), gridspec_kw={"width_ratios": [1.65, 1]})
-    fig.subplots_adjust(left=.085, right=.97, top=.78, bottom=.17, wspace=.37)
-    heading(fig, "Algorithmic complexity", "When the work factor changes", "A smaller exponent changes the security assessment without changing the curve.")
-    b = np.linspace(128, 544, 500)
-    sns.lineplot(x=b, y=b/2, ax=ax, color=navy, lw=2.8, label="Generic square-root")
-    sns.lineplot(x=b, y=b/3, ax=ax, color=amber, lw=2.8, label="Hypothetical cube-root")
-    sns.lineplot(x=b, y=2*b/3, ax=ax, color=slate, lw=1.8, linestyle="--", label="Bernstein–Lange preprocessing")
-    ax.fill_between(b, b/3, b/2, color=amber, alpha=.10)
-    ax.axhline(128, color=teal, linestyle=":", linewidth=1.5)
-    ax.text(539, 132, "128-bit reference", ha="right", color=teal, fontsize=9)
-    for v in [256,384,521]:
-        ax.axvline(v, color=slate, ls=":", alpha=.35)
-    ax.scatter([256,384,256],[128,128,256/3],c=[navy,amber,amber],s=64,zorder=5,edgecolor="white")
-    ax.annotate("128", (256,128), xytext=(-10,10), textcoords="offset points", ha="right", color=navy, weight="bold")
-    ax.annotate("85.33", (256,256/3), xytext=(7,-17), textcoords="offset points", color=amber, weight="bold")
-    ax.annotate("128", (384,128), xytext=(8,-17), textcoords="offset points", color=amber, weight="bold")
-    ax.set(xlim=(128,544),ylim=(35,380),xticks=[128,192,256,384,521],xlabel="Approximate subgroup bit length",ylabel=r"$\log_2$ modeled work")
-    ax.legend(loc="upper left",fontsize=9,frameon=False)
-    panel(ax,"A  /  Work-factor models")
-    curves=["P-256","P-384","P-521"]
-    lengths=np.array([256,384,521]); gaps=lengths/6
-    sns.barplot(x=gaps,y=curves,ax=bx,color=amber,width=.52)
-    for i,g in enumerate(gaps):
-        bx.text(g+2,i,f"{g:.2f} bits",va="center",fontsize=10,weight="bold")
-        factor=2**g
-        exp=int(np.floor(np.log10(factor)))
-        bx.text(2,i,rf"${factor/10**exp:.2f}\times10^{{{exp}}}$×",va="center",color="white",fontsize=10,weight="bold")
-    bx.set(xlim=(0,112),xlabel="Reduction in log₂ work",ylabel="")
-    bx.grid(axis="y",visible=False)
-    panel(bx,"B  /  Hypothetical reduction")
-    note(fig,"Model: 2^(b/2) versus 2^(b/3); the dashed preprocessing curve is not an end-to-end attack cost.\nNo practical cube-root attack against these curves is established by this illustration.")
-    plt.show()
+sns.set_theme(
+    style="whitegrid",
+    context="talk",
+    font_scale=0.95
+)
+
+navy = "#1f3b5c"
+teal = "#2a9d8f"
+amber = "#e9c46a"
+red = "#c8553d"
+slate = "#5c677d"
+light_slate = "#d9dee7"
+
+b = np.linspace(128, 544, 1000)
+
+curve_names = ["P-256", "P-384", "P-521"]
+curve_bits = np.array([256, 384, 521])
+sqrt_work = curve_bits / 2
+cuberoot_work = curve_bits / 3
+reduction = sqrt_work - cuberoot_work
+
+fig = plt.figure(figsize=(14, 7))
+gs = fig.add_gridspec(1, 2, width_ratios=[1.6, 1], wspace=0.18)
+
+ax1 = fig.add_subplot(gs[0, 0])
+ax2 = fig.add_subplot(gs[0, 1])
+
+# Left panel
+ax1.plot(
+    b, b / 2,
+    color=navy,
+    linewidth=3,
+    label=r"Generic square-root work: $2^{b/2}$"
+)
+
+ax1.plot(
+    b, b / 3,
+    color=teal,
+    linewidth=3,
+    label=r"Hypothetical cube-root work: $2^{b/3}$"
+)
+
+ax1.plot(
+    b, 2 * b / 3,
+    color=amber,
+    linewidth=2.5,
+    linestyle="--",
+    label=r"Bernstein–Lange preprocessing: $2^{2b/3}$"
+)
+
+ax1.axhline(
+    128,
+    color=slate,
+    linewidth=1.8,
+    linestyle=":",
+    label="128-bit work-factor reference"
+)
+
+for x, name in zip(curve_bits, curve_names):
+    ax1.axvline(x, color=light_slate, linestyle=":", linewidth=1.2, zorder=0)
+
+# Curve-specific markers
+ax1.scatter(curve_bits, sqrt_work, s=90, color=navy, zorder=5)
+ax1.scatter(curve_bits, cuberoot_work, s=90, color=teal, zorder=5)
+
+labels = [
+    ("P-256", 256, 128, 85.33),
+    ("P-384", 384, 192, 128),
+    ("P-521", 521, 260.5, 173.67)
+]
+
+for name, x, y1, y2 in labels:
+    ax1.annotate(
+        f"{name}\n{y1:.2f} bits",
+        (x, y1),
+        xytext=(10, 10),
+        textcoords="offset points",
+        fontsize=10,
+        color=navy,
+        ha="left"
+    )
+    ax1.annotate(
+        f"{y2:.2f} bits",
+        (x, y2),
+        xytext=(10, -18),
+        textcoords="offset points",
+        fontsize=10,
+        color=teal,
+        ha="left"
+    )
+
+ax1.fill_between(
+    curve_bits,
+    cuberoot_work,
+    sqrt_work,
+    color=teal,
+    alpha=0.08,
+    step=None
+)
+
+ax1.set_title("Complexity model and curve-size reference points", loc="left", fontweight="bold")
+ax1.set_xlabel("Approximate subgroup bit length (b)")
+ax1.set_ylabel(r"$\log_2$ normalized computational work")
+ax1.set_xticks([128, 192, 256, 384, 521])
+ax1.set_xlim(128, 544)
+ax1.set_ylim(0, 380)
+ax1.legend(loc="upper left", frameon=False, fontsize=10)
+
+# Right panel
+bars = ax2.barh(
+    curve_names,
+    reduction,
+    color=[teal, teal, teal],
+    edgecolor="none",
+    height=0.55
+)
+
+for bar, value, conventional, hypothetical in zip(
+    bars, reduction, sqrt_work, cuberoot_work
+):
+    y = bar.get_y() + bar.get_height() / 2
+    ax2.text(
+        value + 1.2,
+        y,
+        f"−{value:.2f} bits",
+        va="center",
+        ha="left",
+        fontsize=11,
+        color=teal,
+        fontweight="bold"
+    )
+    ax2.text(
+        1.0,
+        y,
+        f"{conventional:.2f} → {hypothetical:.2f}",
+        va="center",
+        ha="left",
+        fontsize=10,
+        color=slate
+    )
+
+ax2.set_title("Reduction in logarithmic work factor", loc="left", fontweight="bold")
+ax2.set_xlabel("Bits of computational work removed")
+ax2.set_xlim(0, 100)
+ax2.set_ylabel("")
+
+for spine in ["top", "right", "left"]:
+    ax2.spines[spine].set_visible(False)
+
+fig.suptitle(
+    "How a change in algorithmic exponent would reshape ECC security margins",
+    fontsize=18,
+    fontweight="bold",
+    y=1.02
+)
+
+fig.text(
+    0.01, -0.02,
+    "Illustrative quantities only. These are normalized work factors, not demonstrated attacks or standardized security classifications.",
+    fontsize=10,
+    color=slate
+)
+
+fig.tight_layout()
+plt.show()
 ```
 
 The thought experiment immediately reveals an important characteristic of parameter enlargement. Under conventional generic attacks, P-256 provides an approximate 128-bit work factor; under the hypothetical cube-root model, achieving the same work-factor scale would require a subgroup order of approximately 384 bits. A mathematical discovery could consequently alter the interpretation of existing parameter-selection policies without making every member of the corresponding cryptographic family practically vulnerable.
@@ -1234,67 +1345,159 @@ The author explicitly acknowledges the use of Claude, Codex and Gemini coding ag
 
 ```{python}
 #| label: fig-the-end-of-cryptographic-certainty-twisted-towers-progression
-#| fig-cap: "Successive complete-run STNFS scalar AArch64 instruction estimates for BLS12-381 and Ethereum BN254, with reductions relative to the November 17 configurations. Source: Botrel (2026), Tables 14–15. Changes in analytical configurations are not measured execution speedups."
-#| fig-alt: "Two panels show the absolute instruction estimates and their reductions from November 17. BLS12-381 declines by 7.16 log-two units and BN254 by 7.81, corresponding to approximately 143 and 224 times less modeled work."
+#| fig-cap: "Successive complete-run STNFS scalar AArch64 instruction estimates for BLS12-381 and Ethereum BN254. The second panel summarizes the implied reduction from the November 17 baseline. These are successive analytical configurations rather than observed attack speedups."
+#| fig-alt: "A two-panel infographic. The left panel shows descending dated line series for BLS12-381 and BN254. The right panel shows the total reduction factors and bit reductions achieved between November 17 and December 2, 2026."
 #| fig-align: center
 #| echo: false
 #| warning: false
-#| fig-dpi: 180
 
 import numpy as np
-import matplotlib as mpl
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 import seaborn as sns
+from datetime import datetime
 
-# Local, reproducible editorial theme; no global style leakage.
-with mpl.rc_context():
-    sns.set_theme(style="whitegrid", context="notebook", font="DejaVu Sans",
-                  rc={"axes.spines.top": False, "axes.spines.right": False,
-                      "axes.edgecolor": "#CBD5E1", "grid.color": "#E2E8F0",
-                      "grid.linewidth": 0.7, "axes.labelcolor": "#334155",
-                      "xtick.color": "#475569", "ytick.color": "#475569",
-                      "text.color": "#172B4D", "axes.titleweight": "bold",
-                      "figure.facecolor": "white", "axes.facecolor": "white",
-                      "font.size": 11, "savefig.facecolor": "white"})
-    navy, teal, amber, slate = "#254B76", "#087F8C", "#B65C20", "#64748B"
-    def heading(fig, kicker, title, subtitle):
-        fig.text(0.06, 0.97, kicker.upper(), fontsize=10, color=teal, weight="bold", va="top")
-        fig.text(0.06, 0.925, title, fontsize=22, weight="bold", va="top")
-        fig.text(0.06, 0.87, subtitle, fontsize=11, color=slate, va="top")
-    def note(fig, text):
-        fig.text(0.06, 0.025, text, fontsize=9, color=slate, va="bottom", linespacing=1.4)
-    def panel(ax, title):
-        ax.set_title(title, loc="left", fontsize=12, pad=13)
-        ax.set_axisbelow(True)
-    import matplotlib.dates as mdates
-    from datetime import datetime
-    series = [("BLS12-381", [17,24], [127.52,123.07,120.36], navy, "o"),
-              ("BN254", [17,20,24], [103.24,100.17,98.58,96.72,95.43], amber, "s")]
-    fig, (ax,bx)=plt.subplots(1,2,figsize=(12,6.6),gridspec_kw={"width_ratios":[1.45,1]})
-    fig.subplots_adjust(left=.085,right=.96,top=.77,bottom=.18,wspace=.31)
-    heading(fig,"Cryptanalytic reassessment","Fifteen days of revised estimates","Complete-run cost and relative change under the paper’s instruction-accounting model.")
-    for name,nov,values,color,marker in series:
-        dates=[datetime(2026,11,d) for d in nov]+([datetime(2026,12,2)] if name=="BLS12-381" else [datetime(2026,12,1),datetime(2026,12,2)])
-        values=np.asarray(values)
-        sns.lineplot(x=dates,y=values,ax=ax,color=color,lw=2.6,marker=marker,markersize=7,label=name)
-        for i,(d,v) in enumerate(zip(dates,values)):
-            shift=(-12,-16) if name=="BN254" and i==len(values)-2 else (0,10 if name=="BLS12-381" else -15)
-            ax.annotate(f"{v:.2f}",(d,v),xytext=shift,textcoords="offset points",ha="center",fontsize=9,color=color)
-        reduction=values[0]-values
-        sns.lineplot(x=dates,y=reduction,ax=bx,color=color,lw=2.5,marker=marker,markersize=7,legend=False)
-        bx.annotate(f"{reduction[-1]:.2f} bits\n~{2**reduction[-1]:.0f}×",(dates[-1],reduction[-1]),xytext=(9,10 if name=="BN254" else -24),textcoords="offset points",ha="left",fontsize=10,color=color,weight="bold")
-    for a in [ax,bx]:
-        a.set_xlim(datetime(2026,11,15),datetime(2026,12,7) if a is bx else datetime(2026,12,4))
-        a.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[17,24,2]))
-        a.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-        a.set_xlabel("Configuration date")
-    ax.set(ylabel="log₂ scalar AArch64 instructions",ylim=(90,134))
-    ax.legend(loc="center left",frameon=False,fontsize=10)
-    bx.set(ylabel="Reduction in log₂ instructions",ylim=(-.4,9.2))
-    panel(ax,"A  /  Absolute modeled work")
-    panel(bx,"B  /  Relative to 17 November")
-    note(fig,"Source: Botrel (2026), Tables 14–15; BN254 1 December point is the synchronous reference (96.722).\nSuccessive configurations are conditional estimates. Aggregate memory, energy and physical feasibility are not priced here.")
-    plt.show()
+sns.set_theme(
+    style="whitegrid",
+    context="talk",
+    font_scale=0.95
+)
+
+navy = "#1f3b5c"
+teal = "#2a9d8f"
+amber = "#e9c46a"
+slate = "#5c677d"
+
+bls_dates = [
+    datetime(2026, 11, 17),
+    datetime(2026, 11, 24),
+    datetime(2026, 12, 2)
+]
+bls_cost = np.array([127.52, 123.07, 120.36])
+
+bn_dates = [
+    datetime(2026, 11, 17),
+    datetime(2026, 11, 20),
+    datetime(2026, 11, 24),
+    datetime(2026, 12, 1),
+    datetime(2026, 12, 2)
+]
+bn_cost = np.array([103.24, 100.17, 98.58, 96.72, 95.43])
+
+bls_drop_bits = bls_cost[0] - bls_cost[-1]
+bn_drop_bits = bn_cost[0] - bn_cost[-1]
+
+bls_factor = 2 ** bls_drop_bits
+bn_factor = 2 ** bn_drop_bits
+
+fig = plt.figure(figsize=(14, 7))
+gs = fig.add_gridspec(1, 2, width_ratios=[1.7, 1], wspace=0.18)
+
+ax1 = fig.add_subplot(gs[0, 0])
+ax2 = fig.add_subplot(gs[0, 1])
+
+# Left panel
+ax1.plot(
+    bls_dates, bls_cost,
+    color=navy,
+    marker="o",
+    markersize=8,
+    linewidth=3,
+    label="BLS12-381"
+)
+
+ax1.plot(
+    bn_dates, bn_cost,
+    color=teal,
+    marker="s",
+    markersize=7,
+    linewidth=3,
+    label="BN254"
+)
+
+for date, value in zip(bls_dates, bls_cost):
+    ax1.annotate(
+        f"{value:.2f}",
+        (date, value),
+        xytext=(0, 10),
+        textcoords="offset points",
+        ha="center",
+        fontsize=10,
+        color=navy
+    )
+
+for date, value in zip(bn_dates, bn_cost):
+    ax1.annotate(
+        f"{value:.2f}",
+        (date, value),
+        xytext=(0, -18),
+        textcoords="offset points",
+        ha="center",
+        fontsize=10,
+        color=teal
+    )
+
+ax1.set_xlim(datetime(2026, 11, 15), datetime(2026, 12, 4))
+ax1.set_ylim(90, 132.5)
+ax1.xaxis.set_major_locator(mdates.DayLocator(interval=3))
+ax1.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
+ax1.set_title("Successive analytical configurations", loc="left", fontweight="bold")
+ax1.set_xlabel("Research configuration date")
+ax1.set_ylabel(r"$\log_2$ estimated scalar AArch64 instructions")
+ax1.legend(frameon=False, loc="upper right")
+
+# Right panel
+series_names = ["BLS12-381", "BN254"]
+drop_bits = [bls_drop_bits, bn_drop_bits]
+factors = [bls_factor, bn_factor]
+colors = [navy, teal]
+
+bars = ax2.barh(series_names, drop_bits, color=colors, height=0.55)
+
+for bar, bits, factor, color in zip(bars, drop_bits, factors, colors):
+    y = bar.get_y() + bar.get_height() / 2
+    ax2.text(
+        bits + 0.2, y,
+        f"−{bits:.2f} bits",
+        va="center",
+        ha="left",
+        fontsize=11,
+        color=color,
+        fontweight="bold"
+    )
+    ax2.text(
+        0.8, y,
+        f"≈ {factor:,.0f}× less modeled work",
+        va="center",
+        ha="left",
+        fontsize=10,
+        color=slate
+    )
+
+ax2.set_title("Change from 17 Nov baseline", loc="left", fontweight="bold")
+ax2.set_xlabel("Reduction in modeled work (bits)")
+ax2.set_xlim(0, 10)
+ax2.set_ylabel("")
+
+for spine in ["top", "right", "left"]:
+    ax2.spines[spine].set_visible(False)
+
+fig.suptitle(
+    "Twisted Towers: how rapidly the quantitative assessment changed",
+    fontsize=18,
+    fontweight="bold",
+    y=1.02
+)
+
+fig.text(
+    0.01, -0.02,
+    "Interpretation: these reductions arise from evolving mathematical constructions, parameter choices and modeling assumptions, not from a measured end-to-end cryptanalytic run.",
+    fontsize=10,
+    color=slate
+)
+
+fig.tight_layout()
+plt.show()
 ```
 
 The figure represents the evolution of analytical estimates rather than observed attack execution costs. Its descending trajectories must not be extrapolated to predict the date of a future practical cryptographic compromise.
@@ -4785,70 +4988,171 @@ Conversely, the SegWit constructions exhaust the 201-counted-operation allowance
 
 ```{python}
 #| label: fig-the-end-of-cryptographic-certainty-app-b-security-performance
-#| fig-cap: "PQSB forgery targets, RTX 5090 solver durations, script sizes and counted operations for selected Legacy and SegWit configurations. The approximately 140-bit Legacy configuration is projected rather than measured; durations exclude final witness construction."
-#| fig-alt: "A scatter plot contrasts measured Legacy and SegWit solver times and marks the projected 140-bit configuration with a hollow diamond. A companion panel compares script size and counted operations against their 10000-byte and 201-operation limits."
+#| fig-cap: "PQSB forgery targets, RTX 5090 solver durations, script sizes and counted operations for selected Legacy and SegWit configurations. The approximately 140-bit Legacy configuration is a projection. The right-hand panel places script size and counted operations against their practical limits."
+#| fig-alt: "A two-panel infographic. The left panel plots solver duration against classical forgery target for SegWit and Legacy PQSB configurations, distinguishing measured and projected points. The right panel compares script-size utilization and counted-operation utilization against the 10,000-byte and 201-operation limits."
 #| fig-align: center
 #| echo: false
 #| warning: false
-#| fig-dpi: 180
 
 import numpy as np
-import matplotlib as mpl
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-# Local, reproducible editorial theme; no global style leakage.
-with mpl.rc_context():
-    sns.set_theme(style="whitegrid", context="notebook", font="DejaVu Sans",
-                  rc={"axes.spines.top": False, "axes.spines.right": False,
-                      "axes.edgecolor": "#CBD5E1", "grid.color": "#E2E8F0",
-                      "grid.linewidth": 0.7, "axes.labelcolor": "#334155",
-                      "xtick.color": "#475569", "ytick.color": "#475569",
-                      "text.color": "#172B4D", "axes.titleweight": "bold",
-                      "figure.facecolor": "white", "axes.facecolor": "white",
-                      "font.size": 11, "savefig.facecolor": "white"})
-    navy, teal, amber, slate = "#254B76", "#087F8C", "#B65C20", "#64748B"
-    def heading(fig, kicker, title, subtitle):
-        fig.text(0.06, 0.97, kicker.upper(), fontsize=10, color=teal, weight="bold", va="top")
-        fig.text(0.06, 0.925, title, fontsize=22, weight="bold", va="top")
-        fig.text(0.06, 0.87, subtitle, fontsize=11, color=slate, va="top")
-    def note(fig, text):
-        fig.text(0.06, 0.025, text, fontsize=9, color=slate, va="bottom", linespacing=1.4)
-    def panel(ax, title):
-        ax.set_title(title, loc="left", fontsize=12, pad=13)
-        ax.set_axisbelow(True)
-    seg_bits=[80.09,88.09,91.42]; seg_sec=[.30,157.5,1800]
-    leg_bits=[124,132]; leg_sec=[.76,12.6]
-    fig,(ax,bx)=plt.subplots(1,2,figsize=(12,7.1),gridspec_kw={"width_ratios":[1.25,1]})
-    fig.subplots_adjust(left=.095,right=.97,top=.79,bottom=.26,wspace=.39)
-    heading(fig,"PQSB engineering trade-offs","Security is not the only constraint","Classical forgery targets, stochastic solver time and Bitcoin Script resource limits.")
-    sns.scatterplot(x=seg_bits,y=seg_sec,ax=ax,color=navy,s=105,marker="o",label="SegWit · measured")
-    sns.scatterplot(x=leg_bits,y=leg_sec,ax=ax,color=teal,s=105,marker="s",label="Legacy · measured")
-    ax.scatter([140],[846],marker="D",facecolors="white",edgecolors=amber,linewidth=2,s=100,label="Legacy · projected",zorder=4)
-    for bits,secs,texts,c in [(seg_bits,seg_sec,["0.30 s","157.5 s","~30 min"],navy),(leg_bits,leg_sec,["0.76 s","12.6 s"],teal),([140],[846],["14.1 min*"],amber)]:
-        for x,y,t in zip(bits,secs,texts):
-            ax.annotate(t,(x,y),xytext=(-7 if x==140 else 7,7),textcoords="offset points",ha="right" if x==140 else "left",fontsize=10,color=c,weight="bold")
-    ax.set_yscale("log"); ax.set(xlim=(74,147),ylim=(.15,5000),xlabel="Classical forgery target (bits)",ylabel="RTX 5090 solver time (seconds, log scale)")
-    ax.set_yticks([.3,1,10,60,600,1800],["0.3 s","1 s","10 s","1 min","10 min","30 min"])
-    ax.legend(loc="upper center",bbox_to_anchor=(.5,-.17),ncol=2,fontsize=8.5,frameon=False)
-    panel(ax,"A  /  Search performance")
-    rows=["SegWit 80.09","SegWit 88.09","SegWit 91.42","Legacy ~124","Legacy ~132","Legacy ~140*"]
-    size=np.array([1985,1985,2629,9987,10000,9995]); ops=np.array([201,201,201,199,199,198]); yy=np.arange(6)
-    for i in range(6):
-        color=navy if i<3 else teal if i<5 else amber
-        bx.barh(i-.15,size[i]/10000*100,height=.26,color=color,alpha=.85,hatch="//" if i==5 else None)
-        bx.barh(i+.15,ops[i]/201*100,height=.26,color=slate,alpha=.52,hatch="//" if i==5 else None)
-        bx.text(103,i-.15,f"{size[i]:,} B",fontsize=8.5,va="center",color=color)
-        bx.text(103,i+.15,f"{ops[i]} ops",fontsize=8.5,va="center",color=slate)
-    bx.axvline(100,color=slate,ls=":",lw=1)
-    bx.set_yticks(yy,rows); bx.set_ylim(5.55,-.55)
-    bx.set(xlim=(0,132),xticks=[0,25,50,75,100],xlabel="Share of respective resource limit (%)")
-    from matplotlib.patches import Patch
-    bx.legend(handles=[Patch(color=navy,label="Script bytes / 10,000"),Patch(color=slate,alpha=.52,label="Counted ops / 201")],loc="upper center",bbox_to_anchor=(.5,-.17),ncol=1,frameon=False,fontsize=9)
-    bx.grid(axis="y",visible=False)
-    panel(bx,"B  /  Script resource utilization")
-    note(fig,"Source: PQSB manuscript, Table 2 and §8.1. *Projected, not experimentally completed. Solver times exclude final witness construction.\nLegacy funding/spending is nonstandard for ordinary relay; SegWit uses standard P2WSH relay. Resource bars are not security scores.")
-    plt.show()
+sns.set_theme(
+    style="whitegrid",
+    context="talk",
+    font_scale=0.95
+)
+
+navy = "#1f3b5c"
+teal = "#2a9d8f"
+amber = "#e9c46a"
+red = "#c8553d"
+slate = "#5c677d"
+
+labels = [
+    "SegWit 80.09",
+    "SegWit 88.09",
+    "SegWit 91.42",
+    "Legacy 124",
+    "Legacy 132",
+    "Legacy 140"
+]
+
+family = ["SegWit", "SegWit", "SegWit", "Legacy", "Legacy", "Legacy"]
+measured = [True, True, True, True, True, False]
+
+security_bits = np.array([80.09, 88.09, 91.42, 124.0, 132.0, 140.0])
+solver_seconds = np.array([0.30, 157.5, 1800.0, 0.76, 12.6, 846.0])
+script_size = np.array([1985, 1985, 2629, 9987, 10000, 9995])
+counted_ops = np.array([201, 201, 201, 199, 199, 198])
+
+script_limit = 10000
+op_limit = 201
+
+fig = plt.figure(figsize=(15, 7))
+gs = fig.add_gridspec(1, 2, width_ratios=[1.35, 1], wspace=0.2)
+
+ax1 = fig.add_subplot(gs[0, 0])
+ax2 = fig.add_subplot(gs[0, 1])
+
+# Left panel: security vs duration
+for fam, color in [("SegWit", navy), ("Legacy", teal)]:
+    mask = np.array(family) == fam
+    mask_measured = mask & np.array(measured)
+    mask_projected = mask & ~np.array(measured)
+
+    ax1.scatter(
+        security_bits[mask_measured],
+        solver_seconds[mask_measured],
+        s=120,
+        color=color,
+        label=f"{fam} — measured",
+        zorder=3
+    )
+
+    if mask_projected.any():
+        ax1.scatter(
+            security_bits[mask_projected],
+            solver_seconds[mask_projected],
+            s=130,
+            marker="D",
+            facecolors="none",
+            edgecolors=color,
+            linewidths=2,
+            label=f"{fam} — projected",
+            zorder=4
+        )
+
+for x, y, lab, fam, is_measured in zip(
+    security_bits, solver_seconds, labels, family, measured
+):
+    color = navy if fam == "SegWit" else teal
+    suffix = " (proj.)" if not is_measured else ""
+    ax1.annotate(
+        lab + suffix,
+        (x, y),
+        xytext=(8, 8),
+        textcoords="offset points",
+        fontsize=10,
+        color=color
+    )
+
+ax1.set_yscale("log")
+ax1.set_xlabel("Classical forgery target (bits)")
+ax1.set_ylabel("RTX 5090 solver duration (seconds, log scale)")
+ax1.set_title("Security target versus solver duration", loc="left", fontweight="bold")
+ax1.legend(frameon=False, loc="upper left")
+
+# Right panel: utilization against limits
+ypos = np.arange(len(labels))
+script_pct = 100 * script_size / script_limit
+ops_pct = 100 * counted_ops / op_limit
+
+bar_h = 0.35
+ax2.barh(
+    ypos + bar_h / 2,
+    script_pct,
+    height=bar_h,
+    color=amber,
+    label="Script size utilization"
+)
+ax2.barh(
+    ypos - bar_h / 2,
+    ops_pct,
+    height=bar_h,
+    color=red,
+    label="Counted-operation utilization"
+)
+
+ax2.axvline(100, color=slate, linestyle="--", linewidth=1.8)
+
+for y, sp, op, sb, co in zip(ypos, script_pct, ops_pct, script_size, counted_ops):
+    ax2.text(
+        min(sp + 1.2, 102),
+        y + bar_h / 2,
+        f"{sb:,} B",
+        va="center",
+        ha="left",
+        fontsize=9,
+        color=amber
+    )
+    ax2.text(
+        min(op + 1.2, 102),
+        y - bar_h / 2,
+        f"{co}",
+        va="center",
+        ha="left",
+        fontsize=9,
+        color=red
+    )
+
+ax2.set_yticks(ypos)
+ax2.set_yticklabels(labels)
+ax2.set_xlim(0, 108)
+ax2.set_xlabel("Utilization of practical limit (%)")
+ax2.set_title("Protocol constraints and deployability", loc="left", fontweight="bold")
+ax2.legend(frameon=False, loc="lower right")
+
+for spine in ["top", "right"]:
+    ax2.spines[spine].set_visible(False)
+
+fig.suptitle(
+    "PQSB design space: stronger protection competes with protocol constraints",
+    fontsize=18,
+    fontweight="bold",
+    y=1.02
+)
+
+fig.text(
+    0.01, -0.02,
+    "Measured and projected quantities are explicitly distinguished. Legacy approaches the 10,000-byte script-size limit; SegWit saturates the 201 counted-operation allowance.",
+    fontsize=10,
+    color=slate
+)
+
+fig.tight_layout()
+plt.show()
 ```
 
 The appropriate architectural interpretation is that the introduction of a cryptographic mechanism must satisfy not only mathematical security objectives, but also computational, protocol and operational constraints.
@@ -4949,60 +5253,105 @@ For representative probabilities, the resulting waiting times are those shown in
 
 ```{python}
 #| label: fig-the-end-of-cryptographic-certainty-app-b-confirmation
-#| fig-cap: "Survival probability and selected waiting-time quantiles for the next Bitcoin block under a homogeneous Poisson model with ten-minute mean. The model describes block arrival, not actual transaction inclusion or finality."
-#| fig-alt: "A survival curve shows 36.8 percent probability of waiting beyond ten minutes, 5 percent beyond thirty minutes and 0.25 percent beyond sixty minutes. The second panel gives the 50th through 99.9th percentiles."
+#| fig-cap: "Survival probability and selected waiting-time quantiles for the next Bitcoin block under an idealized exponential interarrival model with a ten-minute mean. The right-hand panel emphasizes that 'ten minutes' is a mean, not a guarantee."
+#| fig-alt: "A two-panel infographic. The left panel shows an exponentially decaying survival curve for continued waiting over time, with markers at 10, 30 and 60 minutes. The right panel shows lollipop-style quantiles at 50%, 90%, 95%, 99% and 99.9%."
 #| fig-align: center
 #| echo: false
 #| warning: false
-#| fig-dpi: 180
 
 import numpy as np
-import matplotlib as mpl
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-# Local, reproducible editorial theme; no global style leakage.
-with mpl.rc_context():
-    sns.set_theme(style="whitegrid", context="notebook", font="DejaVu Sans",
-                  rc={"axes.spines.top": False, "axes.spines.right": False,
-                      "axes.edgecolor": "#CBD5E1", "grid.color": "#E2E8F0",
-                      "grid.linewidth": 0.7, "axes.labelcolor": "#334155",
-                      "xtick.color": "#475569", "ytick.color": "#475569",
-                      "text.color": "#172B4D", "axes.titleweight": "bold",
-                      "figure.facecolor": "white", "axes.facecolor": "white",
-                      "font.size": 11, "savefig.facecolor": "white"})
-    navy, teal, amber, slate = "#254B76", "#087F8C", "#B65C20", "#64748B"
-    def heading(fig, kicker, title, subtitle):
-        fig.text(0.06, 0.97, kicker.upper(), fontsize=10, color=teal, weight="bold", va="top")
-        fig.text(0.06, 0.925, title, fontsize=22, weight="bold", va="top")
-        fig.text(0.06, 0.87, subtitle, fontsize=11, color=slate, va="top")
-    def note(fig, text):
-        fig.text(0.06, 0.025, text, fontsize=9, color=slate, va="bottom", linespacing=1.4)
-    def panel(ax, title):
-        ax.set_title(title, loc="left", fontsize=12, pad=13)
-        ax.set_axisbelow(True)
-    fig,(ax,bx)=plt.subplots(1,2,figsize=(12,6.0),gridspec_kw={"width_ratios":[1.55,1]})
-    fig.subplots_adjust(left=.08,right=.97,top=.76,bottom=.17,wspace=.35)
-    heading(fig,"Temporal exposure","Ten minutes is a mean, not a deadline","The next-block waiting-time distribution has a long right tail under the Poisson model.")
-    t=np.linspace(0,80,500); survival=100*np.exp(-t/10)
-    sns.lineplot(x=t,y=survival,ax=ax,color=navy,lw=2.7)
-    ax.fill_between(t,0,survival,color=navy,alpha=.09)
-    for v,c in [(10,teal),(30,amber),(60,amber)]:
-        y=100*np.exp(-v/10)
-        ax.vlines(v,0,y,ls=":",color=c,lw=1.3)
-        ax.scatter(v,y,s=65,color=c,zorder=4,edgecolor="white")
-        ax.annotate(f"{v} min\n{y:.2f}%",(v,y),xytext=(8,10),textcoords="offset points",fontsize=10,color=c,weight="bold")
-    ax.set(xlim=(0,80),ylim=(0,105),xlabel="Elapsed time (minutes)",ylabel="Probability next block has not arrived (%)")
-    panel(ax,"A  /  Survival probability")
-    q=np.array([.50,.90,.95,.99,.999]); quant=-10*np.log1p(-q); labs=["50%","90%","95%","99%","99.9%"]
-    sns.barplot(x=quant,y=labs,ax=bx,color=teal,width=.55)
-    bx.axvline(10,ls=":",color=slate,lw=1.3)
-    for i,v in enumerate(quant): bx.text(v+1.5,i,f"{v:.2f} min",va="center",fontsize=10,weight="bold")
-    bx.set(xlim=(0,86),xlabel="Waiting time (minutes)",ylabel="Arrival quantile")
-    bx.grid(axis="y",visible=False)
-    panel(bx,"B  /  Waiting-time quantiles")
-    note(fig,"Analytical model: P(T > t) = exp(−t/10), with t in minutes. No empirical confirmation data are used.\nThe next block need not include a particular transaction; propagation, fee policy and reorganization remain separate factors.")
-    plt.show()
+sns.set_theme(
+    style="whitegrid",
+    context="talk",
+    font_scale=0.95
+)
+
+navy = "#1f3b5c"
+teal = "#2a9d8f"
+amber = "#e9c46a"
+red = "#c8553d"
+slate = "#5c677d"
+
+minutes = np.linspace(0, 80, 500)
+survival = np.exp(-minutes / 10) * 100
+
+quantile_probs = np.array([50, 90, 95, 99, 99.9])
+quantile_times = np.array([6.93, 23.03, 29.96, 46.05, 69.08])
+
+fig = plt.figure(figsize=(14, 7))
+gs = fig.add_gridspec(1, 2, width_ratios=[1.55, 1], wspace=0.16)
+
+ax1 = fig.add_subplot(gs[0, 0])
+ax2 = fig.add_subplot(gs[0, 1])
+
+# Left panel
+ax1.plot(minutes, survival, color=navy, linewidth=3)
+
+highlight_times = np.array([10, 30, 60])
+highlight_vals = np.exp(-highlight_times / 10) * 100
+
+ax1.scatter(highlight_times, highlight_vals, color=teal, s=90, zorder=3)
+
+for t, y in zip(highlight_times, highlight_vals):
+    ax1.annotate(
+        f"{t:.0f} min\n{y:.2f}%",
+        (t, y),
+        xytext=(8, 8),
+        textcoords="offset points",
+        fontsize=10,
+        color=teal
+    )
+
+ax1.fill_between(minutes, survival, 0, color=navy, alpha=0.08)
+
+ax1.set_title("Probability of continued waiting", loc="left", fontweight="bold")
+ax1.set_xlabel("Elapsed time (minutes)")
+ax1.set_ylabel("Probability that no block has yet arrived (%)")
+ax1.set_xlim(0, 80)
+ax1.set_ylim(0, 105)
+
+# Right panel
+for p, t in zip(quantile_probs, quantile_times):
+    ax2.hlines(y=p, xmin=0, xmax=t, color=amber, linewidth=3)
+    ax2.scatter(t, p, color=red, s=90, zorder=3)
+    ax2.text(
+        t + 1.5,
+        p,
+        f"{t:.2f} min",
+        va="center",
+        ha="left",
+        fontsize=10,
+        color=red
+    )
+
+ax2.set_title("Selected waiting-time quantiles", loc="left", fontweight="bold")
+ax2.set_xlabel("Waiting time (minutes)")
+ax2.set_ylabel("Quantile (%)")
+ax2.set_xlim(0, 80)
+ax2.set_ylim(45, 102)
+
+for spine in ["top", "right"]:
+    ax2.spines[spine].set_visible(False)
+
+fig.suptitle(
+    "Bitcoin confirmation timing: expected value versus tail exposure",
+    fontsize=18,
+    fontweight="bold",
+    y=1.02
+)
+
+fig.text(
+    0.01, -0.02,
+    "Analytical exponential model only. These values describe idealized block interarrival, not full empirical transaction-confirmation behaviour under fees, relay and miner-selection effects.",
+    fontsize=10,
+    color=slate
+)
+
+fig.tight_layout()
+plt.show()
 ```
 
 The actual transaction-confirmation interval is more complicated than this model. A transaction need not be included in the next block, and its inclusion may depend upon fee policies, network propagation, miner selection and other operational conditions. The simple model nevertheless establishes an important distinction: the duration of a vulnerable operational state may itself be uncertain.
