@@ -1,0 +1,830 @@
+---
+title: "The Legislative Compiler"
+subtitle: "Formal verification, legal technical debt, and the future of rulemaking"
+description: "A legal-domain follow-up to The Knowledge Compiler: legislative formalisation in Lean, executable statutory semantics, legislative networks, constitutional assurance, and continuous regulatory engineering."
+abstract: |
+  Legislation constitutes one of the most consequential systems of human knowledge, yet its production and maintenance remain substantially dependent on natural-language documents, manual interpretation, and retrospective correction. AI-assisted formalisation and mechanically checked proofs make important parts of legislative systems computationally inspectable.
+
+  Two investigations published by Lexifina in December 2026 provide an opportunity to examine this development. The first represents United States federal law in Lean, identifies structural and semantic anomalies, and examines prospective legislation through regression testing. The second reconstructs the constitutional order applicable at the time of Kurt Gödel's naturalisation hearing in 1947, investigating whether modelled institutional transformations can undermine specified democratic safeguards. A separate case study examines Axeyum’s executable statutory rules and solver-checked evidence, alongside research on the structure and evolution of legislative networks.
+
+  This article examines the architecture, formal foundations, empirical findings, and limitations of these investigations, distinguishing deductive validity from semantic fidelity, legal authority, and political feasibility. It develops a reference architecture for legislative technical-debt management, continuous legislative integration, and regulatory engineering, with particular attention to the European Union's multilingual and multi-level legal order. The central hypothesis is that persistent, versioned knowledge representations and independent verification could transform assurance into an integral component of rulemaking, without substituting computational authority for democratic legitimacy. An independent research programme is proposed to test the scientific, economic, and institutional feasibility of that hypothesis.
+author: "Antonio Montano"
+date: "2026-12-08"
+date-modified: "2026-12-09"
+categories: [machine learning, report, software systems, 🇬🇧]
+audiences: analyst, executive, practitioner, subject-matter expert, technical specialist
+difficulty: intermediate
+draft: true
+---
+
+## When legislation becomes a computational object
+
+In *The Knowledge Compiler: Can Science, Law, and Engineering Become Machine-Verifiable?*, I argued that the combination of artificial intelligence, formal methods, and persistent knowledge representations could change the conditions under which human knowledge is constructed, examined, and maintained.[^the-legislative-compiler-knowledge-compiler] The central question was not whether every statement could be translated into mathematics, but whether important parts of our knowledge could acquire explicit semantics, inspectable assumptions, and independently verifiable properties. That earlier, cross-domain investigation examined law alongside science, medicine, finance and engineering. It distinguished source fidelity, deduction, empirical validity, temporal applicability, operational conformance and institutional authority. The present article is its legal-domain deep dive: rather than repeat the general architecture, it investigates how legal knowledge and its transformations can be made inspectable, how executable semantics can be validated, and how the resulting evidence can inform the actual maintenance of a legal order.
+
+Two investigations published by Alan Yahya at Lexifina in December 2026 provide an unusually concrete opportunity to examine that proposition. The first, published on 5 December, reports a representation of federal law in the United States in Lean and an extensive inventory of candidate defects. The second, dated 7 December in its byline, reconstructs the legal order at the time of Kurt Gödel's naturalisation hearing and investigates modelled constitutional transformations.[^the-legislative-compiler-lexifina-federal-law][^the-legislative-compiler-lexifina-godel] Their significance lies not simply in the number of results, but in the prospect of a feedback mechanism between computational analysis and the sources of knowledge themselves.
+
+A legal search engine retrieves relevant provisions; a language model may summarise or interpret them. Neither activity inherently preserves a formal relationship between the source, the interpretation, and a checked property. A legislative compiler would make that relationship a persistent object. It would also examine what happens when legislation changes, identify potentially invalidated properties, and retain the evidence needed to investigate and correct unintended consequences.
+
+The empirical analysis examines the federal corpus, the prospective examination of H.R. 930, the constitutional reachability investigation, and, independently, Axeyum’s bounded executable statutory model. The analysis draws on published artifacts, selected source checks and established legal-network research; it is not a full independent replication of the formal experiments. Unless otherwise specified, the federal-corpus figures refer to repository commit `d4b263e6bcf15c8686a10246fb8ef3e392c2b04a`, whose README and aggregate results were checked on 8 December 2026. Earlier mutation and source-reconstruction reports are identified separately rather than attributed to a fresh execution of that revision. The project remains under development, including separate state-law work outside the federal counts discussed here.[^the-legislative-compiler-lexifina-readme]
+
+## The intellectual foundations of computational law
+
+The formal representation of law predates both generative AI and contemporary proof assistants. Deontic logic provides a vocabulary for reasoning about obligations, prohibitions, and permissions; Hohfeld's analysis of legal relations distinguishes claims, privileges, powers, and immunities, exposing relationships that cannot adequately be represented as undifferentiated duties.[^the-legislative-compiler-von-wright-deontic-logic][^the-legislative-compiler-hohfeld] Alchourrón and Bulygin studied normative systems in terms of cases, normative solutions, consistency, and completeness. Layman Allen investigated the application of symbolic logic to legislative drafting and the ambiguities produced by natural-language connectives.[^the-legislative-compiler-alchourron-bulygin][^the-legislative-compiler-allen-symbolic-logic]
+
+A simple ambiguity illustrates the problem. A rule requiring condition $A$ together with either $B$ or $C$ may be represented as $A\land(B\lor C)$; a superficially similar formulation could mean $(A\land B)\lor C$. They differ when $A$ is false and $C$ true. Mechanical evaluation can demonstrate the difference, but cannot independently determine which expression the legislature intended. Formalisation exposes an interpretative choice that prose may have concealed.
+
+The 1986 formalisation of the British Nationality Act through logic programming showed how selected statutory conditions could become computationally evaluable.[^the-legislative-compiler-sergot-nationality-act] Non-monotonic reasoning is particularly relevant because legal exceptions and later information can defeat conclusions that would otherwise follow from a general rule.[^the-legislative-compiler-reiter-default-logic] Catala, introduced in 2021, develops executable legal semantics for statutory calculations and exceptions, particularly in taxation and social benefits.[^the-legislative-compiler-catala] Rules-as-Code programmes, including the OECD's work, explore the institutional production of machine-consumable rules; OpenFisca provides an established example of computational tax and benefit modelling.[^the-legislative-compiler-oecd-rules-as-code][^the-legislative-compiler-openfisca]
+
+These approaches address different aspects of the problem. Akoma Ntoso represents structured legal documents, whereas LegalRuleML supports interchange of richer normative representations.[^the-legislative-compiler-akoma-ntoso][^the-legislative-compiler-legalruleml] Executable rules, documentary graphs, defeasible logic, and proof assistants should therefore be regarded as complementary rather than competing universal solutions.
+
+What is potentially different today is the cost and scale at which candidate representations can be constructed. AI can assist with extraction, classification, proof discovery, and the reconstruction of relationships that previously required extensive manual work. The deductive result need not inherit the reliability of the generating model if an independent checker validates a proof against the intended statement. Semantic validation, however, remains a separate problem; a cheaper generation process does not automatically make legal interpretation cheaper or more reliable.
+
+## Law as a dynamic network: the empirical foundations of legislative maintenance
+
+The structural dimension of computational legal knowledge has an established empirical history. In 2010, Bommarito and Katz represented the United States Code by combining its document hierarchy, citation relations and associated language, applying the representation to three snapshots between October 2008 and March 2010.[^the-legislative-compiler-bommarito-katz-2010] The importance of this work is methodological: the unit of analysis is no longer simply the text of a provision, but its position within a system of interdependencies.
+
+Katz and Bommarito subsequently investigated relative legal complexity through a framework motivated by the cognitive work involved in acquiring legal knowledge. Their 2014 study of the United States Code combines measures of structure, language and interdependence rather than treating word counts as adequate measures of complexity.[^the-legislative-compiler-katz-bommarito-2014] This supplies a useful distinction for legislative engineering: reducing textual volume and reducing the effort required to understand an applicable rule are not equivalent interventions. A shorter provision may delegate substantial content to distant definitions or exceptions.
+
+The temporal dimension was developed further by Coupette, Beckedorf, Hartung, Bommarito and Katz in 2021. Their study constructs dynamic document networks from federal statutes and regulations in the United States and Germany between 1998 and 2019. It examines changing connectivity, document types, and the evolution of individual instruments; its results indicate a growing relative prominence of regulations within the US corpus, whereas statutes retain greater prominence in the German corpus.[^the-legislative-compiler-coupette-et-al-2021] These are findings concerning defined document collections and graph constructions, not measurements of the correctness, legitimacy or effectiveness of the two legal orders.
+
+For the Legislative Compiler, these studies provide a substrate for change-impact analysis. Let $G_t=(V_t,E_t)$ denote a versioned, directed legal graph, with edges oriented from a dependent provision towards a provision on which it depends. A proposed change affecting a population $A$ of nodes induces a potential impact set:
+
+$$
+\operatorname{Impact}_{G_t}(A)=
+A\cup\{v\in V_t:\exists a\in A,\ v\leadsto a\}.
+$$ {#eq-the-legislative-compiler-network-impact}
+
+Here $v\leadsto a$ means that the graph contains a directed dependency path from $v$ to $a$. The formula is an authorial engineering extension of the network perspective: the output is a population requiring assessment, not a proof that every member has changed its substantive legal effect. A graph may omit dependencies expressed through implicit definitions, judicial interpretation or legally preserved historical references. Conversely, an existing reference may remain irrelevant to the particular effect being amended.
+
+| Observable network characteristic | Candidate assurance application | Limit of inference |
+|---|---|---|
+| Incoming references to a provision | Identify potentially high-impact changes | Reference frequency is not legal importance |
+| Dependency paths and connected components | Scope impact analysis and reconstruction | Connectivity is not logical inconsistency |
+| Changes in edges across snapshots | Detect changes in documentary coupling | Editorial relocation may preserve legal effect |
+| Linguistic and structural complexity | Prioritise difficult semantic validation | Complexity can be necessary for lawful differentiation |
+
+: Applications of legislative network analysis to assurance. The proposed applications extend the empirical literature; they are not reported experimental results of the cited studies. {#tbl-the-legislative-compiler-network-assurance}
+
+The later literature on *law smells* provides a further bridge to maintenance engineering. Coupette and colleagues develop a taxonomy and detection toolkit for patterns that may impede comprehensibility or maintainability, including duplicated expressions and extensive reference structures.[^the-legislative-compiler-law-smells] A smell is a reason to investigate, not proof of an error or evidence that its removal preserves legal meaning. This is precisely the role of graph-derived prioritisation in a compiler whose ultimate objectives include semantic and institutional assurance.
+
+The scientific contribution of legislative network analysis is thus complementary to executable rules and theorem proving. It provides the structural and temporal context within which verification questions can be formulated, prioritised and revisited after changes. The additional step proposed here is to connect those networks to executable semantics where appropriate, independently checked properties, and persistent evidence of legal and operational consequences.
+
+## What does it mean to verify legislation?
+
+Let $L_t$ denote authoritative legal material applicable at time $t$, and let $I_t$ denote the selected interpretation and modelling assumptions. A formalisation process $\mathcal F$ constructs a model:
+
+$$
+M_t=\mathcal F(L_t,I_t).
+$$ {#eq-the-legislative-compiler-formalisation}
+
+If a proof assistant establishes $M_t\models\varphi$, the conclusion concerns a property $\varphi$ of that model. A legal claim $\psi$ about the source additionally requires an adequately justified correspondence between $L_t$, $I_t$, $M_t$, and $\varphi$. That correspondence cannot be inferred merely from successful proof checking.
+
+The distinction applies throughout the assurance dimensions in @tbl-the-legislative-compiler-assurance-dimensions.
+
+| Dimension | Question |
+|---|---|
+| Documentary | Have the correct authoritative sources and versions been acquired? |
+| Structural | Are hierarchies, identifiers, and references represented accurately? |
+| Temporal | Are commencement, applicability, retroactivity, and transitions preserved? |
+| Semantic | Do formal predicates express legally relevant meanings? |
+| Deductive | Does the evidence establish the specified proposition? |
+| Operational | Does an implementation satisfy its derived requirements? |
+| Empirical | Do the models adequately describe relevant facts and behaviour? |
+| Institutional | What authority can legitimately be attributed to the result? |
+
+: Distinct dimensions of legislative assurance. {#tbl-the-legislative-compiler-assurance-dimensions}
+
+The representation must also distinguish the time for which a legal rule applies from the time at which knowledge of that rule entered the system. A later retroactive amendment or judicial clarification may change an assessment of an earlier event without having been available at the time of the original decision. A bitemporal representation $L_{t\mid\tau}$, with legal-effect time $t$ and knowledge cutoff $\tau$, preserves the distinction.
+
+For documentary verification, a typed directed graph $G_t=(V_t,E_t)$ can represent provisions and their dependencies. A reference is not simply a string naming an existing address: it may be historical, conditional, prospective, or preserved through an explicit succession rule. For normative verification, the relevant question may concern satisfiability, consistency, scope, or preservation of a right. For institutional verification, it may concern the powers of actors and the reachability of states under admissible operations.
+
+The architecture therefore requires graduated formalisation: documentary representation, structural reference semantics, normative classification, executable predicates, formal verification properties, and dynamic institutional models. Not every provision requires every depth. A typed duty with conditions retained as text should not be described as fully executable law.
+
+## Lean and the architecture of legislative formalisation
+
+Lean is a dependently typed programming language and proof assistant. Its proof kernel checks proof terms against specified propositions; tactics and automated search can construct those terms without acquiring equivalent authority over their validity.[^the-legislative-compiler-lean-reference] The benefit is not that every computational artifact becomes correct, but that a precise deductive claim can be checked independently of the method that discovered it.
+
+Lexifina's repository identifies four principal federal-law layers: documentary structure, extracted references, findings, and typed normative records. Its handwritten definitions support a much larger generated corpus. The documented toolchain is Lean 4.35; the project reports no admissions through `sorry`, no additional axioms beyond the standard Lean environment, and no use of `native_decide` in the federal build.[^the-legislative-compiler-lexifina-readme][^the-legislative-compiler-lexifina-reproduce] These are reported build characteristics, not independently audited conclusions of this article.
+
+The files `Basic.lean`, `Norm.lean`, `Fault.lean`, `Index.lean`, and `Words.lean` illustrate the distinction among the represented objects, their predicates, and evidentiary mechanisms.[^the-legislative-compiler-lexifina-kernel] In the normative representation, a rule is assigned a modality or kind and linked to its source; fields representing actors, actions, conditions, exceptions, and other qualifications may retain natural-language strings. The pinned `Norm.lean` defines `cond` and `exc` as lists of strings, while `who`, `what`, `when`, `amt`, and `scope` are strings. `Coverage.ok` checks represented locations and rule references; `Coverage.complete` checks that the specified word-bearing subdivisions occur in the item list in order. Neither predicate establishes that the complete substantive content of those subdivisions has been extracted or that the strings can be evaluated against facts. Likewise, `Fault.lean` distinguishes the kind of defect from its evidence: recorded readings are not themselves deductive proofs. These limitations follow directly from the definitions.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-lexifina-architecture
+%%| fig-cap: "Logical reconstruction of the federal-law representation and assurance layers."
+%%| fig-alt: "Official sources are parsed into structural values and references. Typed rules and candidate findings are derived. Structural evidence is checked in Lean, while semantic findings require separate review."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    S[(Official legal sources)] --> P(Parse and reconstruct)
+    P --> D[(Documentary structures)]
+    D --> R(Extract references)
+    D --> N(Construct typed normative records)
+    R --> V(Check structural properties)
+    N --> H(Review candidate semantic findings)
+    V --> E[(Deductive and mechanical evidence)]
+    H --> F[(Reading-based findings)]
+    S -.->|Source correspondence| H
+```
+
+As @fig-the-legislative-compiler-lexifina-architecture indicates, the formal kernel is not an end-to-end semantic compiler of every federal obligation. The reproducibility documentation further distinguishes deterministic reconstruction from the original interpretative reading inputs, which are not completely preserved in their original form. The generated artifacts and later review judgments are accessible, but their availability does not establish full reproducibility of the discovery process.
+
+Two corrective loops follow. An established source defect may motivate an authorised legislative correction; a defect in extraction or interpretation must instead motivate a correction of the computational model. Both require versioned evidence. The reported parser revisions affecting paragraph identifiers, numerical fractions, and the status of presidential instruments demonstrate why the distinction is operationally necessary.[^the-legislative-compiler-lexifina-report]
+
+## An empirical anatomy of legislative defects
+
+The reported federal population combines heterogeneous instruments. As shown in @tbl-the-legislative-compiler-federal-corpus, the largest component is federal administrative regulation, not statutes alone. Judicial holdings and agency guidance are represented, but do not possess the same legal status as legislation.
+
+| Source population | Represented in-force provisions or subdivisions |
+|---|---:|
+| Constitution | 147 |
+| United States Code | 757,554 |
+| Code of Federal Regulations | 2,104,096 |
+| Statutes outside the Code | 199,978 |
+| Presidential instruments | 39,556 |
+| Supreme Court holdings | 6,557 |
+| Agency guidance | 127,240 |
+| **Total** | **3,235,128** |
+
+: Federal corpus reported in the repository README examined on 8 December 2026. The US Code release point is 119-149 and the eCFR baseline is 3 December 2026. {#tbl-the-legislative-compiler-federal-corpus}
+
+The inventory in @tbl-the-legislative-compiler-defect-distribution separates the nature of the finding from its evidentiary basis. The numbers refer to records, not necessarily distinct underlying defects or provisions.
+
+| Finding family | Recorded findings | Lean-proved findings |
+|---|---:|---:|
+| References | 33,991 | 24,475 |
+| Wording | 21,777 | 1,532 |
+| Outdated material | 7,693 | 0 |
+| Logic | 1,516 | 0 |
+| Numbering | 311 | 192 |
+| **Total** | **65,288** | **26,199** |
+
+: Reported finding families and proof coverage, using the December 8 repository snapshot rather than the earlier blog classification. {#tbl-the-legislative-compiler-defect-distribution}
+
+Of the 65,288 records, 26,199 are classified as proved (40.13%), 7,577 as mechanical without proof (11.61%), and 31,512 as reading-based (48.27%; percentages may not sum to exactly 100% because of rounding). The reference family accounts for approximately 93.42% of the proved population. The original blog reports 2,365 logic-related findings after secondary review and different totals by evidence type; subsequent repository categorisation and revision produce 1,516 logic-family findings. These populations must not be merged as if they were measured under an identical taxonomy or at an identical revision.
+
+```{python}
+#| label: fig-the-legislative-compiler-defect-family-proof-coverage
+#| fig-cap: "Recorded federal findings by family and proof status, using the reported December 8 snapshot."
+#| fig-alt: "A horizontal stacked bar chart shows that reference findings dominate and account for most formal proofs; the logic family has no proved records in this snapshot."
+#| fig-align: center
+#| echo: false
+import matplotlib.pyplot as plt
+import numpy as np
+families = ['References', 'Wording', 'Outdated', 'Logic', 'Numbering']
+total = np.array([33991, 21777, 7693, 1516, 311])
+proved = np.array([24475, 1532, 0, 0, 192])
+fig, ax = plt.subplots(figsize=(10, 4.8))
+ax.barh(families, proved, label='Lean-proved')
+ax.barh(families, total-proved, left=proved, label='Other evidence bases')
+ax.invert_yaxis()
+ax.set_xlabel('Recorded findings')
+ax.legend()
+ax.spines[['top','right']].set_visible(False)
+fig.tight_layout()
+plt.show()
+```
+
+The distribution in @fig-the-legislative-compiler-defect-family-proof-coverage is more informative than a headline count of errors. It indicates that substantial structural verification has become feasible, while the legal significance of many substantive findings still depends on interpretation.
+
+### Two independently examined examples
+
+In 49 CFR §572.164, the thorax impact response requirements express 38 mm using two different inch values, 1.50 and 1.46.[^the-legislative-compiler-cfr-thorax-test] Using the exact conversion of 25.4 mm per inch, $38/25.4=1.49606\ldots$ inches, whereas 1.46 inches equals 37.084 mm. The difference is 0.916 mm, approximately 2.41% of 38 mm. The numerical discrepancy is independently calculable; its effect on a compliance determination depends on the applicable governing units, tolerances, and testing interpretation. An anomaly in an engineering threshold is not automatically evidence of a particular unsafe product.
+
+In 21 CFR §520.441(d)(4)(iii), the rules for chlortetracycline in swine identify the same sponsor in connection with withdrawal periods of five days and 24 hours.[^the-legislative-compiler-cfr-chlortetracycline] This is a genuine question for interpretation, but not necessarily a logical contradiction. If both clauses impose minimum withdrawal times, their conjunction is satisfiable:
+
+$$
+(d\ge120\ \mathrm{h})\land(d\ge24\ \mathrm{h})\iff d\ge120\ \mathrm{h}.
+$$ {#eq-the-legislative-compiler-withdrawal-conjunction}
+
+If instead one establishes a permission that is incompatible with a prohibition under the same conditions, or both purport to specify the unique applicable value, different semantics are required. The example demonstrates that computational discovery of a discrepancy should be followed by legal classification, not automatically labelled as a formal contradiction.
+
+## What the reported proofs actually establish
+
+The strongest evidence in the federal experiment concerns properties of represented finite structures. If a checked index does not contain a target identifier, a proof can establish its absence from that index. To infer absence from the actual source, however, the index must contain every relevant authoritative identifier. Writing $V_L$ for source identifiers and $V_M$ for represented identifiers, the necessary completeness relation for the negative inference is $V_L\subseteq V_M$:
+
+$$
+V_L\subseteq V_M\land v\notin V_M\Rightarrow v\notin V_L.
+$$ {#eq-the-legislative-compiler-absence-completeness}
+
+Positive membership requires a corresponding soundness argument. Additional legal interpretation may still be necessary to determine whether an apparently obsolete target survives through a continuity rule. This is precisely where a correct proof can coexist with an incorrect legislative conclusion.
+
+The project reports 236 rejected invalidating mutations, alongside 34 unmodified controls and 36 property-preserving modifications that were accepted. Ten additional boundary experiments were accepted despite modifications intended to expose gaps in index completeness and the binding of textual evidence. Later checks were strengthened, but this article has not independently retested those cases against the subsequent code.[^the-legislative-compiler-lexifina-mechanical-tests]
+
+A separate source-reconstruction exercise, reported by the same project, examined 23,085 earlier proved findings. Its results are summarised in @tbl-the-legislative-compiler-source-recheck-overview. This exercise must not be confused with an external independent replication or with an evaluation of the current full population.
+
+| Reported disposition | Count |
+|---|---:|
+| Full agreement | 22,437 |
+| Target exists but is inactive | 441 |
+| Disagreement (including 19 false designation gaps) | 44 |
+| Not evaluable | 163 |
+| **Total** | **23,085** |
+
+: Earlier author-reported source-reconstruction results; the full-agreement fraction is approximately 97.19%. {#tbl-the-legislative-compiler-source-recheck-overview}
+
+An illustrative independently examined source is 47 CFR §15.117, where subdivision (i) exists; the reported false designation gap arose from the treatment of the letter as a Roman numeral.[^the-legislative-compiler-cfr-tv-receivers] This is a failure of documentary reconstruction rather than a failure of formal deduction. The project also reports an earlier quote-fidelity examination with figures that require reconciliation: 1,957,246 quotes examined and 1,952,836 section matches imply a difference of 4,410, whereas a separately reported unmatched count is 810. Without clarification of the populations, these numbers should not be combined into an estimated error rate.
+
+The assurance architecture must therefore protect the expected theorem statement, independently reconstruct the relevant source, inspect the proof's assumptions, and establish semantic adequacy separately. Testing selected artificial mutations is valuable for evaluating a checker; it does not provide a population-level estimate of detection recall. Proof generation, proof checking, source fidelity, and legal validation are four different activities.
+
+## Axeyum: executable statutory semantics and proof-carrying evaluation
+
+The earlier Knowledge Compiler article identified an intermediate representation as the bridge between human-expressed knowledge and computational verification. For legislation, that bridge must sometimes do more than resolve addresses or classify normative statements: it must support the evaluation of represented conditions against facts. Axeyum supplies a bounded example of that capability in its Rules-as-Code laboratory. The project's demonstration uses selected punishment and civil-action provisions of the Computer Fraud and Abuse Act (CFAA), 18 USC §1030, in the 2023 edition of the United States Code.[^the-legislative-compiler-axeyum-case][^the-legislative-compiler-cfaa-2023]
+
+### From a source-linked representation to executable rules
+
+The demonstration is based on a deliberately restricted semantic domain. It assumes the relevant completed offence as an input rather than deciding whether the elements of the offence are established. It excludes subsection (a)(1), attempts and conspiracies, fines, forfeiture and the civil-action limitation period, among other questions outside its declared model. This matters because a calculation of the represented statutory maximum is not an adjudication of criminal liability or an actual sentence.
+
+At the reported engine revision `5a9a70189`, the model file `rules.json` associates typed facts and predicates with statutory subdivisions and textual anchors. The compiler in `scripts/rules_ir.py` supports both concrete evaluation and generation of SMT-LIB obligations; the source-linked model and its formal questions are therefore inspectable separately.[^the-legislative-compiler-axeyum-model][^the-legislative-compiler-axeyum-compiler] The documented validation pipeline also checks correspondence with source anchors, numeric literals, cross-provision dependencies and the disposition of references within the modelled scope. Its reported traceability run accounts for 60 textual anchors, 14 numeric literals, 18 cross-provision dependencies and 43 references, including explicitly declared exceptions to the normal dependency and scope checks.[^the-legislative-compiler-axeyum-case] Such gates constrain the representation, but cannot independently establish whether a complete legal condition has been translated correctly.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-axeyum-pipeline
+%%| fig-cap: "Logical reconstruction of the Axeyum statutory experiment. Source-linked executable rules support both concrete evaluation and solver verification; legal-semantic assessment remains a separate responsibility."
+%%| fig-alt: "An official statute is transformed into a provision graph. Human-written rules are checked against the graph and used to evaluate facts and generate SMT queries. Solver evidence and independent model validation support qualified assurance."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    S[(Identified statutory source)] --> P(Construct provision graph)
+    P --> G[(References and typed quantities)]
+    S --> H(Encode selected legal rules)
+    H --> R[(Executable rule model)]
+    G --> C(Check source traceability)
+    R --> C
+    C --> E(Evaluate concrete facts)
+    C --> Q(Generate SMT obligations)
+    Q --> V(Solve and recheck evidence)
+    S -.-> A(Independent semantic assessment)
+    R -.-> A
+    V --> F[(Qualified assurance evidence)]
+    E --> F
+    A --> F
+```
+
+As @fig-the-legislative-compiler-axeyum-pipeline illustrates, the distinction between an executable representation and a proof about that representation is fundamental. SMT (satisfiability modulo theories) permits the formulation of questions involving Boolean conditions and arithmetic. Given a declared domain constraint $D(x)$ and a desired property $P(x)$, one can search for a counterexample by asking whether
+
+$$
+D(x)\land\neg P(x)
+$$ {#eq-the-legislative-compiler-axeyum-counterexample}
+
+is satisfiable. A satisfying assignment, if correctly checked, witnesses a failure within the model. An independently checked unsatisfiability certificate establishes that no assignment in the specified formal domain violates the property. Neither result independently determines whether $D$ includes all legally relevant circumstances or whether $P$ captures the intended legal requirement.
+
+### The semantic significance of a numerical boundary
+
+The official statutory text confirms two different monetary conditions. Section 1030(c)(2)(B)(iii) concerns information value strictly above USD 5,000; section 1030(c)(4)(A)(i)(I) concerns qualifying aggregate loss of at least USD 5,000. These concern different legal quantities and must not be conflated simply because they have the same numerical threshold.[^the-legislative-compiler-cfaa-2023]
+
+Let $v$ be the value of the information and $\ell$ the qualifying loss, both expressed in dollars. The elementary predicates are $v>5000$ and $\ell\geq5000$. The following illustration sets the two independent inputs to the same numerical amount solely to examine the difference between the comparison operators.
+
+| Illustrative value of each input (USD) | $v>5000$ | $\ell\geq5000$ |
+|---:|:---:|:---:|
+| 4,999 | False | False |
+| 5,000 | False | True |
+| 5,001 | True | True |
+
+: Independently reconstructed boundary evaluation of two distinct statutory predicates, not a determination of punishment or liability. {#tbl-the-legislative-compiler-axeyum-boundaries}
+
+This simple result exposes an essential requirement for regulatory engineering. A formal quantity must preserve not only its magnitude, but its unit, comparator, meaning, aggregation period and applicability conditions. A software implementation using an inclusive comparator for the information-value threshold would produce an incorrect determination at the boundary, even if its documentary references were all valid. Axeyum's reported test suite includes a counterexample for such an implementation change.[^the-legislative-compiler-axeyum-case]
+
+The distinction generalises immediately to tax bands, reporting deadlines, engineering tolerances and regulatory applicability thresholds. The compiler must preserve what is being measured as well as how the measurement is compared. Validating the existence of the number in the source is necessary but does not establish that the encoded predicate assigns it to the correct factual variable.
+
+### Asymmetric scope and overlapping rules
+
+A second source check concerns the relationship between criminal punishment and the civil remedy. The 2023 statute's subsection (c)(4)(B)(i) refers to six enumerated harm factors; subsection (g) includes only the first five in its civil-action condition. The distinction is observable directly in the official text. A formal comparison can therefore establish that the two represented factor sets are not equivalent. It cannot establish that the difference is inadvertent, that the civil-action conditions are otherwise satisfied, or that the legislature intended identical criminal and civil scopes. The appropriate output is a verified difference in coverage, with its legal significance subject to assessment.
+
+The text also permits overlap between represented conditions for punishment clauses (c)(2)(B) and (c)(2)(C). A computational model must specify how it resolves that overlap when producing a single numerical output. Axeyum uses a maximum-selection rule in its bounded calculation. That is an explicit modelling choice, not a theorem that this rule is the unique legally correct interpretation or that it determines a sentence. The general design implication is that conflict-resolution and aggregation semantics must be visible rather than silently embedded in an implementation.
+
+### What the reported experiments establish
+
+The project's reported measurements, dated 9 November 2026, are summarised below. The underlying rule file, compiler and generated equivalence obligation were inspected for this article. The complete Rust solver execution and validation sweep have not been independently repeated.
+
+| Artifact or reported test population | Count |
+|---|---:|
+| Provisions in the lifted outline | 104 |
+| Input facts / executable predicates | 21 / 39 |
+| Solver queries returning checked SAT models | 4 |
+| Solver queries returning checked UNSAT evidence | 4 |
+| Fact patterns compared across three implementations/readings | 221,184 |
+
+: Axeyum's reported CFAA experiment, scoped to the project's selected 2023 statutory provisions and engine revision. The figures are author-reported, not an independent replication.[^the-legislative-compiler-axeyum-case] {#tbl-the-legislative-compiler-axeyum-experiment}
+
+The generated implementation-equivalence query uses quantifier-free linear integer arithmetic (`QF_LIA`) and explicitly constrains the inputs. Among other restrictions, monetary quantities are represented as bounded non-negative integer dollar values, and exactly one represented offence is selected. An UNSAT result for a disagreement query establishes equivalence of the two encoded maximum calculations within these constraints; it does not establish equivalent behaviour for every legal case, every possible real-world quantity, or every interpretation of the statute.[^the-legislative-compiler-axeyum-equivalence]
+
+There is a further distinction between formal equivalence and validation through test cases. The project's comparison of 221,184 assignments across three computational readings provides evidence concerning a finite test population, whereas the solver obligation addresses the specified symbolic domain. Agreement among implementations is stronger when the implementations and reference judgments are independently constructed. It is also important to compare the set of applicable clauses, not merely the resulting maximum: an incorrectly activated clause may be hidden by another applicable clause that yields the same or a larger maximum. It remains susceptible to common interpretative assumptions. A common error in the understanding of a statutory exception could survive both exhaustive evaluation within an incomplete model and formal equivalence checking.
+
+The most useful contribution of this experiment is not a claim that the CFAA has become fully executable. It is the demonstration of a bounded workflow in which source-linked predicates serve both as executable rules and as inputs to formal verification, while the domain exclusions and modelling decisions remain identifiable. This is an important practical instance of the architecture proposed in the original Knowledge Compiler article.
+
+## When executable legal models are wrong: evidence from AI-assisted formalisation
+
+The economic argument for executable legal knowledge depends substantially on the ability to produce accurate formal representations without introducing unacceptable validation costs. Two exploratory results reported by Bommarito on 7 December 2026 are useful here because they illustrate how model construction and fact representation can fail even when the subsequent computational mechanisms operate correctly.[^the-legislative-compiler-bommarito-formalisation-pilot] These are separate author-reported experiments, not peer-reviewed estimates of automated legal reasoning performance.
+
+One case involves a definition in 5 USC §8331(1)(E), which specifies a USD 3,000 annual remuneration threshold across the relevant consecutive calendar years. The official text confirms the amount and temporal qualification.[^the-legislative-compiler-usc8331] The reported AI-generated model mishandled the currency scale by a factor of one hundred, despite subsequent checks and agreement between execution engines. The correct representation of USD 3,000 in cents is 300,000; the same integer interpreted as dollars is a different quantity. A boundary test exposed the discrepancy. The official text and arithmetic can be independently established; the reported original erroneous model and experimental execution have not been independently reproduced here.
+
+The example identifies a broader problem of semantic typing. Even two independently implemented evaluators can agree on a wrong result when they consume the same mistaken specification. A typed monetary value, a controlled conversion to an internal unit, a source-derived boundary test and an independently defined expected result address different links in that failure chain.
+
+The second experiment examines 319 model-generated cases associated with 58 sections of Title 3. The provisional reference judgments were also model-generated. The author reports the following outcomes after comparing a compiled-rule method with direct language-model reading.
+
+| Outcome against provisional reference | Compiled rules | Direct reading |
+|---|---:|---:|
+| Matched reference | 218 (68.3%) | 297 (93.1%) |
+| Incorrect definite answer | 5 | 5 |
+| Inconclusive where reference was definite | 67 | 17 |
+| No answer | 29 | 0 |
+| Total | 319 | 319 |
+
+: Author-reported Title 3 exploratory comparison. Reference judgments are provisional, not independently adjudicated legal ground truth.[^the-legislative-compiler-bommarito-formalisation-pilot] {#tbl-the-legislative-compiler-title3-pilot}
+
+The observed match-rate difference is approximately 24.8 percentage points. Both methods have five definite answers classified as incorrect by the provisional reference. Therefore the experiment does not justify a claim that compilation increased the number of incorrect definite answers, nor does it demonstrate that the two methods have equal true error probabilities. It reveals a pronounced difference in coverage and inconclusive outcomes within this particular evaluation. Without independent adjudication, paired disagreement data and a representative sampling design, it cannot establish comparative legal accuracy or the effectiveness of an ensemble strategy in general.
+
+This distinction matters for evaluation design. A system that reports uncertainty rather than inventing a rule or factual condition may be preferable for a consequential use even when it answers fewer questions. But systematic inability to determine facts or construct adequate rules limits its operational utility and can increase the cost of review. Both phenomena must be measured. A complete assessment should distinguish source fidelity, correctness conditional on independently established facts, input-extraction accuracy, abstention, answer coverage and the cost of resolving indeterminate cases.
+
+For the Legislative Compiler, the lesson is not that executable models are inherently better or worse than direct legal reading. It is that semantic translation is a distinct assurance activity with its own evidence and costs. Verification can make an encoded rule's consequences more inspectable without making the encoding correct by construction. The cumulative knowledge architecture proposed in the earlier article becomes valuable only when that distinction is preserved across subsequent reuse.
+
+## From static analysis to legislative regression testing
+
+The H.R. 930 experiment extends the approach from retrospective inspection to prospective legislative analysis. The Stop the Wait Act of 2025, introduced in the House on 4 February 2025, proposes to phase out the waiting period associated with Social Security disability insurance and modify related Medicare provisions.[^the-legislative-compiler-hr930-introduced] Lexifina manually encoded the introduced bill's amendment instructions and examined the resulting legal representation.[^the-legislative-compiler-lexifina-federal-law]
+
+The reported nine findings correspond to seven underlying issues, including references surviving the removal of their targets, an instruction affected by redesignation, an external statutory reference whose target changes substantive meaning, wording and hierarchy defects, a duplicated designation, and interacting phase-down and repeal dates. Of particular importance is the reference from the Railroad Retirement Act to Social Security Act §223(c)(2): the documentary address survives, while the proposed amendment changes the function associated with it. Reference existence alone is insufficient to establish semantic preservation.
+
+The temporal example is equally revealing. Section 2(b)(3) specifies a one-month waiting period for applications in 2029, whereas section 2(c) makes the repeal effective in 2030 but applicable to applications filed from 1 January 2029. The overlap is independently visible in the introduced text. Whether it constitutes a contradiction or an intentional retrospective adjustment requires interpretation; Lexifina reports this finding as reading-based rather than proved. A correction that changes the policy's temporal effect must remain a legislative choice.
+
+A represented amendment is a partial transformation $A:L\rightharpoonup L'$, since its preconditions may fail. A reliable engine must identify the target and expected source fragment, preserve the legal-effect dates, and propagate changes across dependencies. Regression analysis then compares findings and independently specified preservation properties before and after the operation. Stable provision identities and legally recognised succession mappings are necessary for meaningful comparison when addresses change.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-prospective-regression
+%%| fig-cap: "Prospective legislative verification compares baseline and candidate states against identified properties."
+%%| fig-alt: "The baseline and manually or automatically represented amendments enter a transformation engine. The baseline and prospective state are independently assessed, and differences are reviewed before authorised correction."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    B[(Legislative baseline)] --> T(Apply represented amendments)
+    A[(Proposal revision)] --> T
+    T --> Q{Preconditions satisfied?}
+    Q -->|No| F[(Transformation finding)]
+    Q -->|Yes| P[(Prospective state)]
+    B --> V(Compare verification results)
+    P --> V
+    R[(Independently specified properties)] -.-> V
+    V --> H[(Qualified regression evidence)]
+    F --> L[Legislative reviewers]
+    H --> L
+    L -->|Request revision| A
+```
+
+As @fig-the-legislative-compiler-prospective-regression illustrates, the relevant output is not simply the number of findings. It is the difference between the intended and represented effects of the proposal. Lexifina reports that its revised version returned an empty finding list under the same checks, with the temporal issue reassessed through reading. This does not establish that the revised proposal achieves every substantive objective or is free of further defects. Nor does it establish that manual encoding can already be replaced by reliable automatic transformation. It nevertheless provides an important demonstration of the preventive application of legislative verification.
+
+## Gödel, Einstein and the constitution that could undermine itself
+
+On 5 December 1947, Kurt Gödel travelled to Trenton for his naturalisation hearing, accompanied by Albert Einstein and Oskar Morgenstern as witnesses. According to Morgenstern's later recollection, Gödel had studied the United States Constitution and become convinced that its institutional arrangements contained a means of establishing a dictatorship through formally permissible changes. Einstein and Morgenstern had urged him not to raise the issue at the hearing. When the discussion turned to the possibility of dictatorship in the United States, Gödel reportedly insisted that he could prove it. The examiner did not pursue the argument, and Gödel became a citizen.[^the-legislative-compiler-morgenstern]
+
+The source is a recollection written by Morgenstern on 13 September 1971, not a contemporaneous transcript. Gödel's original reasoning is unknown. The episode should not be explained as a direct consequence of his incompleteness theorems, nor should a modern reconstruction be attributed to him as a recovered proof.
+
+Peter Suber's work on self-amendment and F. E. Guerra-Pujol's study of Gödel's loophole investigate later interpretations involving constitutional amendment powers.[^the-legislative-compiler-suber][^the-legislative-compiler-guerra-pujol] Their relevance lies in the distinction between the validity of a particular constitutional procedure and the capacity of that procedure to change the conditions under which subsequent constitutional decisions are made.
+
+Lexifina's second investigation turns that distinction into a formal modelling problem. Its historical baseline is the Constitution as applicable on the day of the hearing, together with selected judicial decisions and supplementary statutes. The blog reports 278 represented constitutional provisions; the associated repository presents a specialised vocabulary of powers, offices, procedures, rights, and limits on amendment.[^the-legislative-compiler-lexifina-godel][^the-legislative-compiler-godel-repository]
+
+The historical anecdote thus has a practical meaning that extends beyond the personality of a famous logician. It asks whether an institutional system possesses a global property that cannot be established merely by inspecting the formal validity of each individual operation. That is precisely the type of question a computational representation can make more explicit.
+
+## Constitutional reachability and institutional invariants
+
+Let $S$ denote represented institutional states, $s_0$ an initial state, and $R\subseteq S\times S$ the transition relation induced by a specified legal interpretation. Let $D(s)$ denote a declared democratic safeguard. Its preservation throughout the reachable state population is expressed by:
+
+$$
+\forall s\in S,\quad R^*(s_0,s)\Rightarrow D(s),
+$$ {#eq-the-legislative-compiler-constitutional-safety}
+
+where $R^*$ denotes reflexive transitive closure. A counterexample establishes the existence of a represented reachable state violating $D$, not necessarily the real-world legal permissibility or political feasibility of the corresponding transformations.
+
+Lexifina's model distinguishes literal, self-protecting, and implied substantive limits on amendment. The reported theorems illustrate how the choice among these interpretations changes the reachability result. Under the model's implied-limits interpretation, an invariant prevents complete concentration of institutional powers. The alternative models do not supply the same guarantee. This difference is itself a result worth examining, because it identifies the interpretative assumptions on which the assurance claim depends.
+
+The project reports a population of 1,500 abstract configurations, of which 960 admit the specified terminal condition and 540 do not. The proportion of 64% concerns the constructed state population; no probability distribution over real political circumstances has been established. The blog also describes model limitations identified through supplementary machine-generated assessments, including assumptions about coordinated political behaviour and the interpretation of judicial precedents. These assessments do not substitute for independent constitutional scholarship.
+
+The comparison with constitutional entrenchment elsewhere is instructive. Germany's Basic Law Article 79(3) limits amendment of specified principles; Italy's Constitution Article 139 protects the republican form; France's Constitution Article 89 protects the republican form of government.[^the-legislative-compiler-constitutional-limits] Such textual constraints provide different foundations for specifying invariants, although their actual interpretation and enforcement remain institutionally governed.
+
+Constitutional verification therefore resembles security assurance in one particular respect: locally authorised operations need not preserve a global safeguard. It differs in the source of the property and its authority. A constitutional invariant is not simply a designer's preferred system behaviour, and a proof about a transition model cannot establish the constitutional legitimacy of its assumptions. The result should inform defensive institutional review, not be treated as an operational prescription or a prediction of political outcomes.
+
+## The changing economics of legal formalisation
+
+The economic hypothesis underlying the Legislative Compiler is not that AI makes legal expertise unnecessary. It is that the cost structure of formalisation may change when generation becomes comparatively inexpensive, proofs can be checked independently, and validated representations can be retained across successive investigations. The cost of the first representation and the incremental cost of its subsequent maintenance must be distinguished.
+
+Let $C_0$ denote the initial investment in a persistent representation, $c_i$ the cost of conventional review of amendment $i$, and $v_i$ the complete incremental cost of its review and revalidation using the infrastructure. The undiscounted net saving across $n$ amendments is
+
+$$
+S_n=\sum_{i=1}^{n}(c_i-v_i)-C_0.
+$$ {#eq-the-legislative-compiler-reuse-economics}
+
+Positive savings require $S_n>0$ at comparable assurance quality. In an illustrative constant-cost scenario, an initial investment of EUR 100,000, conventional review expenditure of EUR 15,000 per amendment, and complete incremental revalidation expenditure of EUR 5,000 imply break-even after ten amendments. These are hypothetical quantities, not reported Lexifina costs. If semantic review, model maintenance, or institutional coordination increase $v_i$, the advantage may disappear.
+
+The repository's reported full-build resource requirement of approximately 30 GB of memory with ten parallel workers provides a useful indication of reproducibility requirements, not a measure of the original inference, legal review, and engineering expenditure. Nor can generation speed alone establish economic value. If candidate production exceeds independent review capacity, an expanding backlog of unresolved findings may absorb the apparent savings. The economic contribution of the architecture depends on the reuse of *validated* knowledge, not the accumulation of unchecked artifacts. The independently described executable-rule experiment further identifies manual semantic encoding and validation as costs that must be recorded explicitly. Automation should be compared at equivalent coverage and assurance quality: lower generation expenditure is not a saving if it produces a materially larger population of unresolved cases requiring expert review.
+
+## Legislative technical debt and the maintenance of legal systems
+
+Legal systems accumulate dependencies. An amendment can relocate a provision, alter a definition used elsewhere, or replace a substantive rule while retaining its documentary address. The cost of understanding and maintaining those relationships is not necessarily visible in the text of the amendment.
+
+The concept of legislative technical debt describes avoidable future maintenance burdens attributable to the way a legal system has been constructed and changed. It should not be equated with the total cost of compliance or with the complexity required to protect competing interests. A regulation may be expensive to implement precisely because it is intended to address a consequential risk; removing that protection is a policy change, not necessarily a reduction of technical debt.
+
+Lexifina attributes 5,934 reported findings to later removal or relocation of reference targets and identifies 286 legacy references following the enactment of Title 54 in 2014. It also associates 170 reported errors with 44 technical-correction instruments.[^the-legislative-compiler-lexifina-federal-law] Yet Public Law 113-287 §6(e) expressly provides for continuity of references to replaced provisions.[^the-legislative-compiler-public-law-113-287] The 286 citations therefore cannot collectively be described as broken legal references merely because their documentary addresses have changed. The relevant debt may be the cost of maintaining and interpreting the historical correspondence, not an absence of legal effect.
+
+Building on the longitudinal network methods examined earlier, a dependency graph can identify provisions with high incoming-reference counts, shared definitions, concentrated amendment activity, temporal fragmentation, and uncertain succession relationships. The graph supplies a measurable structure for investigating debt; the avoidable cost attributable to a particular maintenance condition still requires a counterfactual and empirical assessment. Such metrics can help prioritise review but are not validated measures of legal quality. The consequences of a defect depend on the affected rights, obligations, and operational systems, not solely on its graph degree. A persistent register should distinguish a computational finding, the validated underlying condition, its remediation authority, and the evidence of correction. The disappearance of a finding after a parser change is not the same as the correction of legislation.
+
+## Continuous legislative integration
+
+The preventive capability illustrated by H.R. 930 suggests a legislative counterpart to continuous integration in software engineering. A proposal is associated with a versioned baseline, translated into candidate amendment operations, checked against explicit preconditions and properties, and revised in response to qualified findings. The enacted text is subsequently reconciled with the prospective representation; differences introduced during parliamentary deliberation must be assessed rather than silently inherited.
+
+A change-impact service computes a potentially affected closure of documentary, semantic, temporal, authority, computational, and operational dependencies. The closure determines what requires reassessment, not what necessarily requires modification. This is especially important when a provision remains effective through statutory continuity or where a changed European rule does not invalidate a national measure possessing an independent legal basis.
+
+Three feedback loops must coexist: correction of authoritative law, correction of its computational representation, and correction of the verification specification itself. A finding should retain its original assumptions and disposition even when the competent institution decides that the examined property is not intended to be preserved. Otherwise, a changing verification suite could conceal substantive policy changes behind apparently improved pass rates.
+
+Continuous legislative integration is not a requirement that every bill obtain a machine-generated certificate before it may be enacted. It is a proposed means of making the evidence concerning legislative change available throughout drafting, review, adoption, publication, and maintenance.
+
+## A reference architecture for the legislative compiler
+
+The Legislative Compiler is not a single language model, proof assistant, or legal database. It is a logical architecture for preserving sources, constructing and maintaining representations, verifying properties, and distributing qualified evidence. Its principal design invariant is the separation of generation, verification, source justification, semantic validation, and legally authoritative decisions.
+
+The architecture in @fig-the-legislative-compiler-reference-architecture combines eight logical responsibilities without prescribing a particular physical deployment.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-reference-architecture
+%%| fig-cap: "Proposed logical architecture for continuous legislative assurance."
+%%| fig-alt: "Preserved sources feed a canonical representation and semantic models. Prospective transformations and verification produce evidence subjected to independent checking and legal review. Institutional decisions and change events feed the next assurance cycle."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    S[(Authoritative source archive)] --> N(Normalise and map sources)
+    N --> D[(Canonical legislative representation)]
+    D --> G(Generate candidate semantics)
+    I[(Interpretation register)] -.-> G
+    G --> M[(Formal models)]
+    D --> T(Apply proposed amendments)
+    M --> T
+    B[(Draft amendments)] --> T
+    T --> P[(Prospective states)]
+    M --> V(Verify specified properties)
+    P --> V
+    R[(Controlled property library)] -.-> V
+    V --> K(Independently check evidence)
+    S --> H(Validate source and legal semantics)
+    M --> H
+    K --> E[(Qualified assurance evidence)]
+    H --> E
+    E --> A[Competent institutional reviewers]
+    E --> O[Operational consumers]
+    E --> F[(Findings and debt history)]
+    A -->|Authorised changes| S
+    F --> C(Determine affected dependencies)
+    C --> V
+    C --> G
+```
+
+### Canonical identity and semantic representations
+
+The canonical intermediate representation should distinguish legislative works, linguistic expressions, provision identities, historical provision versions, documentary addresses, legal-effect events, references, interpretations, formal rules, verification properties, runs, evidence, and findings. An identity that survives relocation does not automatically establish semantic equivalence; the correspondence must be supported by the relevant legal source. A provision that retains its address may nonetheless change its function, as demonstrated by H.R. 930.
+
+The interpretation register records the proposition attributed to a source, its supporting authority, scope, applicable period, competing readings, formal mapping, and independent review status. Missing exceptions or dependencies must be identified as unassessed or unknown rather than silently interpreted as nonexistent. Bitemporal queries and event-dependent applicability are necessary for retrospective amendments and transitional regimes.
+
+Existing standards provide complementary foundations: Akoma Ntoso and USLM for documentary representation, ELI for identity and legislative metadata, LegalRuleML for normative exchange, PROV-O for provenance, and SACM for structured assurance arguments.[^the-legislative-compiler-uslm][^the-legislative-compiler-eli-implementation][^the-legislative-compiler-prov-o][^the-legislative-compiler-sacm] No end-to-end conformance or interoperability of their proposed integration is claimed.
+
+### Heterogeneous verification and evidence management
+
+Verification engines should be chosen according to the property: schema checks for hierarchy, graph analysis for references, exact arithmetic for numerical conversions, constraint solving for satisfiability, executable evaluation for statutory calculations, and theorem proving or model checking for formal preservation and reachability properties. The system should not replace a simple deterministic computation with a language model where the latter adds no relevant capability.
+
+Executable statutory rules should bind each quantity to its semantic type, unit, comparator, temporal basis and source. An SMT service can verify bounded arithmetic or logical properties and return independently checkable certificates or replayable models; an inability to obtain suitable evidence must remain distinguishable from a verified result. A separate validation path should examine source-to-rule correspondence, factual input extraction, boundary cases and the intended aggregation of overlapping conditions. The candidate generator must not silently modify the expected theorem. Proof checking should bind a candidate proof to a controlled statement, a pinned toolchain and library set, and an audited collection of assumptions. Source reconstruction and independent legal validation remain outside the deductive kernel. A protected evidence repository should record source digests, model and interpretation versions, property identifiers, toolchain provenance, verification outcomes, review decisions, limitations, and continuing applicability. SLSA build provenance provides useful concepts for computational artifact traceability without independently establishing legal meaning.[^the-legislative-compiler-slsa-provenance]
+
+An illustrative assurance manifest demonstrates how these distinctions can be exposed through an operational interface:
+
+```yaml
+assurance_manifest:
+  claim_id: "example:reference-preservation:001"
+  source_manifest: "example:sources:001"
+  model_revision: 17
+  interpretation_ref: "example:continuity:002"
+  property_ref: "example:reference-preservation:004"
+  verification:
+    engine: Lean
+    expected_theorem_ref: "example:theorem:001"
+    toolchain_manifest_ref: "example:toolchain:003"
+    status: not_executed
+  source_correspondence: not_assessed
+  semantic_validation: not_assessed
+  institutional_status: research_example
+  limitations:
+    - "Hypothetical record; no actual proof or legal determination"
+```
+
+The manifest is a design illustration rather than a standard-conformant implementation. It shows why one binary assurance flag would be inadequate. A proof may be established while source correspondence remains unresolved; an authoritative interpretation may exist without executable semantics.
+
+### Security, deployment, and maintenance
+
+The architecture must separate authoritative source custody, untrusted candidate generation, controlled verification, independent legal review, protected evidence preservation, and publication. Retrieved materials are data, not instructions authorising agent behaviour. Generated code should be isolated, specifications protected, accepted evidence version-bound, and findings histories auditable. Source substitution, manipulated interpretation, stale certificates, and suppression of adverse findings are threats to the integrity of the complete process, even if the theorem prover remains uncompromised.
+
+A federated implementation could share open identifiers, provenance conventions, and verification interfaces while preserving distributed legal authority and independent representations. Its coordination costs must be compared with the common-mode risk of a centralised platform. A minimum viable implementation would begin with a bounded source population, persistent provision identities, version-sensitive reference resolution, typed amendment operations, reproducible structural checks, and independent review. Deeper semantic and dynamic models should be introduced where their additional assurance value can be evaluated.
+
+## The European Union as a multi-level legislative system
+
+The European Union presents a particularly demanding application. Articles 288–291 TFEU distinguish legal forms, legislative acts, delegated powers, and implementation competences, while Article 5 TEU establishes the principles of conferral, subsidiarity, and proportionality.[^the-legislative-compiler-tfeu-legislative-acts][^the-legislative-compiler-teu-conferral] A regulation can be directly applicable yet depend on national arrangements for enforcement; a directive requires national implementation of a binding result while permitting choices within its applicable harmonisation framework. A delegated or implementing act may itself take the form of a regulation, so legal form and the competence through which an act is adopted must be represented separately.
+
+A federated graph combines Union and national legal graphs through qualified transposition, implementation, delegation, interpretation, and enforcement relationships. Documentary correspondence between a directive and a national measure does not establish substantive fulfilment. The relevant question is whether the represented national legal effects entail the binding European result under a justified interpretation, including the permitted extent of national variation. The Court of Justice's judgment in *Commission v Belgium* illustrates the significance of identifying national implementation measures sufficiently precisely.[^the-legislative-compiler-commission-belgium-transposition] Existing EUR-Lex transposition records provide a documentary starting point, not a certificate of correct transposition.
+
+### Multilingual verification and source authority
+
+The Union's 24 official languages introduce an additional dimension. Authentic language versions cannot be treated simply as translations of a uniquely authoritative English text. *CILFIT* and *Consorzio Italian Management* establish the significance of multilingual interpretation while clarifying that courts of last instance need not systematically examine every language version in each case.[^the-legislative-compiler-cilfit][^the-legislative-compiler-consorzio-italian-management]
+
+In *Milk Marketing Board v Cricket St Thomas Estate*, linguistic differences affected the disputed scope of a purchasing right concerning pasteurised milk; the Court examined the purpose and general structure of the legislation rather than allowing one expression to determine the outcome independently.[^the-legislative-compiler-cricket-st-thomas] A compiler could identify differences in represented effects across authentic expressions, but their legal resolution would remain subject to contextual interpretation. For 24 versions there are $\binom{24}{2}=276$ unordered pairs; comparing 100 provisions exhaustively would yield 27,600 provision-language pairs. A shared semantic representation could reduce part of the workload while introducing the risk of common-mode modelling errors. Independent language-specific checks therefore remain necessary.
+
+Authentic electronic publication, editorial consolidation, computational reconstruction, and checked proof artifacts possess different authority. Regulation 216/2013 establishes the framework for authentic electronic publication of the Official Journal, as subsequently amended; EUR-Lex consolidated texts are informational rather than independently authoritative.[^the-legislative-compiler-eu-electronic-official-journal][^the-legislative-compiler-eu-consolidated-texts] The *Skoma-Lux* judgment further demonstrates that availability of a legal text cannot substitute for applicable publication requirements.[^the-legislative-compiler-skoma-lux]
+
+### Existing infrastructure and the 2026 Better Regulation agenda
+
+The EU does not need to construct its documentary substrate from nothing. EUR-Lex and Cellar provide legal content and structured metadata; ELI and its ELI-DL and ELI-I extensions support identifiers, legislative projects and impact relationships. LEOS and the Commission's EdiT environment provide structured legislative drafting foundations.[^the-legislative-compiler-eu-cellar][^the-legislative-compiler-eu-leos-edit] These are not equivalent to substantive formal verification, but they make integration of prospective assurance more plausible.
+
+The Commission's Communication COM(2026) 380 of 28 April 2026, *A Simpler, Clearer and Better Enforced EU Rulebook*, is particularly relevant. Its announced initiatives concern machine-readable legislation, acquis management, identification of overlaps and gaps, digital drafting, consolidation, and a pilot for national transposition compliance checks.[^the-legislative-compiler-eu-better-regulation-2026] The Commission also specifies that the proposed AI-assisted transposition checks should support human assessment rather than replace it (p. 17), with safeguards against automated decision-making. This is directly relevant to the distinction between computational evidence and institutional authority developed here. The DigitalJustice@2030 strategy and European Legal Data Space complement this direction.[^the-legislative-compiler-digitaljustice-2030] These initiatives predate Lexifina's December investigations; their convergence is methodological, not evidence that the Commission has adopted Lean or the architecture proposed here. Completion and effectiveness of the announced pilots remain unverified in this study.
+
+The potential value extends to omnibus reforms and impact assessments. An amendment to a shared definition may affect obligations in instruments not expressly amended, national implementation, and administrative systems. A versioned dependency graph could identify where an earlier impact assessment no longer corresponds to the revised proposal or where new empirical evidence requires reassessment. This would complement rather than replace the framework of the 2016 Interinstitutional Agreement on Better Law-Making.[^the-legislative-compiler-eu-better-law-making-agreement]
+
+Technical standards add another class of dependency. Under the applicable legislation, a harmonised standard may confer a presumption of conformity for specified requirements when its reference is published. The relevant edition, scope, restrictions, and dates must be preserved. *James Elliott* and *Public.Resource.Org* demonstrate the legal significance of harmonised standards in their respective contexts, without rendering every technical standard mandatory or establishing unrestricted reuse rights for all standards.[^the-legislative-compiler-james-elliott][^the-legislative-compiler-public-resource-org]
+
+## From legislation to regulatory engineering and operational assurance
+
+The Legislative Compiler's scope can extend into regulated technological systems by connecting legal requirements to engineering requirements, controls, contractual responsibilities, acceptance criteria, and operational evidence. The central objective is not documentary compliance alone, but a demonstrable relationship between the protection required by law and the properties of the actual system.
+
+NIS2 principally concerns risk management and significant-incident reporting by regulated entities, whereas the Cyber Resilience Act concerns products with digital elements and the responsibilities of relevant economic operators.[^the-legislative-compiler-nis2][^the-legislative-compiler-cra] A product's conformity does not establish the security of an industrial installation into which it is integrated, and an operator's security programme does not discharge a manufacturer's independent product obligations.
+
+Italy's Legislative Decree 138/2024, particularly Articles 23–25, illustrates the need to trace European obligations into national governance, risk-management, and reporting requirements. Applicable ACN determinations and annexes must be included in an entity-specific implementation model; a single deadline cannot be assumed for every entity.[^the-legislative-compiler-italian-nis-decree] The texts of ACN Determinations 379907/2025 and 127434/2026, recovered through Assolombarda, provide a concrete example. Article 3 of the former establishes periods of 18 months for baseline security measures and nine months for significant-incident reporting, calculated from receipt of the inclusion notice. Article 1 of the latter establishes, for the entities included during 2026 under Article 7(3)(a) of the NIS decree, a security-measures deadline of 31 July 2027 and the commencement of significant-incident reporting on 1 January 2027. It preserves the earlier Article 3 timetable for entities included in 2025 that remain on the 2026 list under Article 7(3)(b). A formal applicability model must consequently preserve the inclusion cohort, notice receipt date, classification and applicable transitional rules, rather than assign a deadline solely by reference to the directive. These provisions have been checked against copies of the determinations; their complete annexes and subsequent amendments have not been independently audited.[^the-legislative-compiler-acn-determinations] Regulation 2024/2690 further specifies obligations and incident criteria for particular digital and trust services; its scope must not automatically be extended to an energy-sector customer of those services.[^the-legislative-compiler-nis2-implementing-regulation]
+
+### Incident reporting as a semantic and temporal problem
+
+Under the general NIS2 framework, an early warning is due without undue delay and within 24 hours of awareness of a significant incident, followed by incident notification within 72 hours and generally a final report within one month after that notification, subject to the applicable specific rules. Let $t_a$ be the legally relevant awareness time and $t_n$ the early-warning submission time. A numerical upper-bound check is $0\le t_n-t_a\le24\,\mathrm{h}$. This does not independently establish absence of undue delay, proper incident classification, required content, or appropriate recipients. A first technical alert, a ticket timestamp, and legally relevant awareness need not coincide.
+
+Article 14 CRA similarly contains 24- and 72-hour stages for actively exploited vulnerabilities and severe product-security incidents, but the actor, triggering conditions, and final-reporting requirements differ. Reliable evidence of malicious exploitation without the system owner's permission is required for the statutory concept of an actively exploited vulnerability; a CVE identifier or high severity score is not sufficient by itself. Under the original CRA timetable, Article 14 applies from 11 September 2026, Chapter IV from 11 June 2026 and the general application date is 11 December 2027, with Article 69(3) addressing reporting for products already placed on the market. The original timetable should be reconciled with any subsequent applicable amendment before operational reliance. The two regimes may generate separate duties for a manufacturer and industrial operator in relation to the same event, with different awareness evidence.
+
+### Industrial architecture and evidence
+
+Consider a hypothetical battery energy storage installation consuming external energy-management and maintenance services. A source-linked requirements matrix can connect NIS2 risk-management objectives to industrial controls and evidence, drawing on IEC 62443-3-2 and 62443-3-3 and NIST SP 800-82 Revision 3.[^the-legislative-compiler-iec-62443-3-2][^the-legislative-compiler-iec-62443-3-3][^the-legislative-compiler-nist-ot-security] These technical sources are engineering foundations, not automatic legal equivalences. The illustrative mappings in @tbl-the-legislative-compiler-industrial-traceability-matrix are not a complete conformity assessment.
+
+| Legal objective | Derived requirement | Illustrative control and evidence |
+|---|---|---|
+| Incident handling | Detect and assess relevant events | Monitoring, classification tests, timestamped exercise records |
+| Continuity | Recover critical functions | Protected backups, restoration tests and measured recovery times |
+| Supply-chain security | Manage material supplier dependencies | Interface requirements, contractual allocations and supplier assessment |
+| Secure acquisition and maintenance | Manage configuration and vulnerabilities | Asset versions, controlled change and maintenance evidence |
+| Access control and authentication | Restrict consequential remote operations | Segregated access mechanisms, entitlement review and authentication tests |
+| Assessment of effectiveness | Revalidate relevant controls | Acceptance tests and continuing operational evidence |
+
+: Illustrative legal-to-engineering traceability for an industrial system. {#tbl-the-legislative-compiler-industrial-traceability-matrix}
+
+A controlled-access property could specify that every represented external maintenance path $\gamma$ between external origins and protected industrial destinations traverses a designated gateway set $J$:
+
+$$
+\forall\gamma\in\operatorname{Paths}(X,P),\quad \operatorname{Nodes}(\gamma)\cap J\ne\varnothing.
+$$ {#eq-the-legislative-compiler-controlled-access-property}
+
+This is a graph-separation property. Its verification would not establish completeness of the network model or appropriate gateway authentication and authorisation. Independent configuration assessment and operational tests remain necessary.
+
+Similarly, a controller should accept a requested command $u_t$ only if it belongs to the admissible set $\mathcal U(x_t)$ for the current represented state $x_t$. A stronger physical assurance objective concerns preservation of a safe region $S_{\mathrm{safe}}$ under modelled disturbances $w$:
+
+$$
+x\in S_{\mathrm{safe}}\land u\in\mathcal U(x)\land w\in W(x,u)\Rightarrow F(x,u,w)\in S_{\mathrm{safe}}.
+$$ {#eq-the-legislative-compiler-industrial-safety-invariant}
+
+Here $F$ denotes modelled system dynamics and $W$ the declared disturbance domain. Neither property has been proved against an actual installation. Engineering assurance requires validated physical models, implementation tests, and an appropriately controlled baseline. FAT and SAT evidence remain relative to tested configurations; subsequent firmware, network, or supplier changes may invalidate them.
+
+Compliance is likewise not equivalent to risk reduction. In an illustrative independent two-path model, reducing one assumed adverse-event probability from 10% to 1% while the other remains at 5% reduces combined probability from 14.5% to 5.95%, approximately 59%, not 90%. The assumed probabilities and independence are hypothetical. Actual consequences, dependencies, and residual exposures require independent risk assessment.
+
+Early requirements identification may also reduce retrofit costs. An illustrative EUR 60,000 design incorporation compared with EUR 200,000 retrofit expenditure (equipment and engineering 90,000; integration 35,000; disruption 25,000; coordination 15,000; revalidation 35,000) produces a EUR 140,000 difference, not a measured project estimate. Real outcomes depend on the architecture, lifecycle and implementation alternatives.
+
+The combined infrastructure links legislative, engineering and assurance graphs, as shown in @fig-the-legislative-compiler-regulatory-knowledge-composition. A proposed *regulatory bill of materials* would identify applicable instruments, interpretations, standards and their legal relationships, responsible entities, technical dependencies, and versioned evidence. Unlike an ordinary list of legislation, it would enable a change to trigger qualified impact assessment across the regulated system. The term is used here as a conceptual artifact, not an established standard.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-regulatory-knowledge-composition
+%%| fig-cap: "Combined legislative, engineering and assurance knowledge infrastructure."
+%%| fig-alt: "Legal obligations support engineering requirements and controls, which are assessed through verification and operational evidence. Changes in any domain trigger cross-domain revalidation."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    L[(Legislative knowledge graph)] --> R(Derive applicable requirements)
+    R --> G[(Engineering knowledge graph)]
+    G --> V(Verify implementation and behaviour)
+    V --> E[(Assurance knowledge graph)]
+    E -.->|Supports qualified regulatory claims| L
+    L --> C(Analyse change impact)
+    G --> C
+    E --> C
+    C --> R
+    C --> V
+```
+
+Continuous regulatory assurance is the operational counterpart of continuous legislative integration: the former maintains the relationship between law and regulated systems, the latter the relationship between changes to law and properties of the resulting legal order.
+
+## The dual-use problem of automated legislative vulnerability discovery
+
+The same analytical capability can support defensive legislative maintenance and strategic private advantage. Regulatory arbitrage long predates artificial intelligence; Fleischer and Marjosola examine its relationship with legal classifications, transaction costs, and economic substance.[^the-legislative-compiler-fleischer-arbitrage][^the-legislative-compiler-marjosola-arbitrage] Lawful choices, legitimate exceptions, regulatory competition, ambiguity, abuse, and evasion are not interchangeable. The Court of Justice's *Emsland-Stärke* judgment illustrates the importance of objective and subjective elements in the relevant abuse doctrine; its test cannot be generalised indiscriminately.[^the-legislative-compiler-emsland-starke]
+
+A legislative vulnerability should be defined relative to an independently justified property, relevant circumstances, and adequate evidence of a possible violation. The computational discovery of a counterexample does not establish that the property is legally binding or that the represented conduct is unlawful. Defensive institutional stress testing can nevertheless investigate preservation of constitutional safeguards, administrative remedies, regulatory protections, and intended entitlements. Adjacent research such as Badhe's *LegalSim* investigates strategic interactions within simulated legal procedures, complementing deductive verification without establishing actual litigation outcomes.[^the-legislative-compiler-legalsim]
+
+Discovery capacity, validation capacity, and institutional authority to respond are distinct resources. The OECD BEPS Action 12 report and DAC6 illustrate existing concerns with timely acquisition of information concerning specified tax arrangements; reportability is not equivalent to unlawfulness, and these instruments do not create a general legislative-vulnerability disclosure regime.[^the-legislative-compiler-oecd-action12][^the-legislative-compiler-dac6] Coordinated vulnerability disclosure provides a qualified analogy, but public law must remain accessible and restrictions on supplementary sensitive analyses require lawful, specific, proportionate, reviewable justification.[^the-legislative-compiler-cert-disclosure] Independent research, affected-party remedies, and public scrutiny must not be suppressed under the pretext of security.
+
+Shared models also introduce common-mode exposure. Suppose 100 consumers each face the same hypothetical 1% marginal probability of a material representation failure. Independent failures produce a binomial count with expectation 1 and variance 0.99; fully correlated failure produces either zero or 100 affected consumers, also with expectation 1 but variance 99. The probability of at least one failure is about 63.40% in the independent case versus 1% in the shared case, while the probability of all 100 failing is $10^{-200}$ versus 1%. Equal expected counts conceal very different systemic tails. Independent validation and controlled adoption are necessary complements to reuse.
+
+Institutional response capacity matters equally. With a backlog $B_t$, newly validated concerns $\lambda_t$ and resolution capacity $\mu_t$, a simplified recurrence is $B_{t+1}=\max(0,B_t+\lambda_t-\mu_t)$. Starting with 500 concerns, 400 new cases and 250 resolutions annually produce 1,250 outstanding concerns after five years; capacity of 500 resolutions instead reduces the backlog to zero. Both scenarios are hypothetical. The figure in @fig-the-legislative-compiler-institutional-resolution-backlog shows why increasing observability alone cannot establish improved institutional resilience.
+
+```{python}
+#| label: fig-the-legislative-compiler-institutional-resolution-backlog
+#| fig-cap: "Illustrative backlog under two institutional resolution capacities with identical discovery rates."
+#| fig-alt: "Over five years, a backlog of 500 increases to 1,250 at 250 resolutions per year or declines to zero at 500 resolutions per year, with 400 new concerns each year."
+#| fig-align: center
+#| echo: false
+import matplotlib.pyplot as plt
+
+def backlog(initial, arrivals, capacity, years):
+    result = [initial]
+    for _ in range(years):
+        result.append(max(0, result[-1]+arrivals-capacity))
+    return result
+fig, ax = plt.subplots(figsize=(10,4.8))
+ax.plot(range(6), backlog(500,400,250,5), marker='o', label='250 annual resolutions')
+ax.plot(range(6), backlog(500,400,500,5), marker='o', label='500 annual resolutions')
+ax.set(xlabel='Years', ylabel='Outstanding validated concerns', ylim=(0,1350))
+ax.legend()
+ax.spines[['top','right']].set_visible(False)
+fig.tight_layout()
+plt.show()
+```
+
+A defensively oriented programme should preserve findings, distinguish their causes in law, representation or implementation, and translate validated root causes into regression properties. Increasing observed defects may reflect improved detection rather than deterioration of the underlying system. Similarly, a reported pass rate can rise from 80% to 100% simply by deleting 20 unresolved properties from a suite of 100. Stable coverage manifests and independently governed specifications are therefore essential.
+
+## Legal authority, democracy and computational governance
+
+Deductive validity, epistemic authority, legal competence, and democratic legitimacy have different foundations. Even a hypothetical perfect model of existing law would not independently acquire the power to amend legislation, adjudicate disputes, or select political objectives. Verification can clarify consequences; it cannot select a normative objective without additional premises. A technically established failure of a researcher-defined policy property must not be presented as a binding constitutional determination.
+
+The Venice Commission's Updated Rule of Law Checklist and the Charter of Fundamental Rights provide institutional foundations for legality, legal certainty, equality, access to justice, and safeguards against abuse of power.[^the-legislative-compiler-venice-rule-of-law][^the-legislative-compiler-eu-charter] The Charter's scope is governed by Article 51, and Article 41 specifically addresses Union institutions, bodies, offices and agencies. A computationally supported determination must remain contestable through the relevant procedures. Reconstructing it requires the historical legal state, interpretation and model versions, factual inputs, rationale, and institutional responsibility. Executing a current model cannot necessarily explain an earlier outcome.
+
+Where personal data are involved, GDPR Article 22 applies under its statutory conditions to decisions based solely on automated processing with legal or similarly significant effects, subject to exceptions and safeguards. In *SCHUFA*, the Court of Justice held that an automated score can constitute automated individual decision-making where its recipient draws strongly on that value in the relevant contractual decision. In *Dun & Bradstreet Austria*, it examined meaningful information about the procedure and principles actually applied in automated decision-making.[^the-legislative-compiler-gdpr][^the-legislative-compiler-schufa][^the-legislative-compiler-dun-bradstreet] These judgments motivate an architectural distinction between nominal advisory status and actual functional influence, and between technical disclosure and an intelligible explanation of an individual's outcome.
+
+The AI Act's classification depends on the system, intended purpose, and statutory conditions, including Article 6 and Annex III. Specified judicial decision support and certain essential-service and benefit determinations may be high-risk; a deterministic reference resolver or proof checker does not automatically fall within that classification.[^the-legislative-compiler-ai-act] The 2026 Digital Omnibus amendment, Regulation (EU) 2026/1744, is another example of why applicability schedules must be versioned. Article 1(40)(b) of the amending regulation replaces Article 113, third paragraph, point (c), of the AI Act: Chapter III, Sections 1–3, except Article 6(5), apply from 2 December 2027 to high-risk systems under Article 6(2) and Annex III, and from 2 August 2028 to those under Article 6(1) and Annex I. The dates and the exception have been checked against the Official Journal, p. 35. Other provisions, scope exclusions, and transitional rules require separate assessment.[^the-legislative-compiler-ai-omnibus-2026]
+
+Italian Council of State judgment 8472/2019 emphasises knowability of algorithmic mechanisms and attribution of administrative decisions to the competent institution. Law 132/2025 Articles 14–15 addresses AI's supporting role in administration and reserves specified judicial determinations to the magistrate.[^the-legislative-compiler-consiglio-stato-8472][^the-legislative-compiler-italian-ai-law] The Council of Europe Framework Convention further addresses remedies, safeguards, and risk management; its party-specific binding applicability requires separate assessment.[^the-legislative-compiler-coe-ai-convention]
+
+Meaningful oversight requires more than a human approval button: sufficient expertise, time, information, independence, and actual authority to intervene are necessary. A widely consumed formal model can otherwise acquire de facto interpretative authority without becoming a recognised legal source. Competing defensible interpretations must remain representable, and shared infrastructure should permit independent implementations rather than create an uncontestable interpretation monopoly. Governance must preserve the provenance of verification properties, the history of adverse findings, and the reasons for institutional decisions. The Legislative Compiler must itself become an object of institutional assurance.
+
+## Scientific limitations and an agenda for independent validation
+
+The available evidence establishes a research direction, not complete institutional validation. Artifact availability, computational reproducibility, independent reconstruction, semantic replication, generalisation, and economic effectiveness must remain distinct.[^the-legislative-compiler-national-academies-reproducibility][^the-legislative-compiler-acm-artifact-evaluation] The original Lexifina reading inputs are not completely preserved. The federal aggregate snapshot is now pinned to the identified Git commit, but neither the full Lean build nor the H.R. 930 and constitutional experiments have been independently executed for this article. Axeyum’s selected rule, compiler and solver-query artifacts have been inspected, not independently executed end to end; the reported AI-assisted formalisation pilot lacks independently adjudicated reference judgments. The alternative representations and institutional architectures proposed here are not implemented or independently benchmarked.
+
+A representative benchmark should extend beyond legal question answering, building on work such as LegalBench but evaluating the complete source-to-evidence chain. In executable statutory domains, separate experiments should assess semantic rule extraction, fact-to-input transformation, evaluator correctness and solver evidence. Reported accuracy should be paired with answer coverage and abstention, using independently reviewed reference judgments; agreement among implementations that share an encoded interpretation is not sufficient evidence of semantic fidelity.[^the-legislative-compiler-legalbench] It must include determinate documentary cases, difficult valid references, normative rules, disputed interpretations, incomplete information, amendment transformations, and independent semantic specifications. Reported findings should be sampled to estimate precision, while independently selected source material, including apparently fault-free provisions, is necessary to investigate missed defects and recall. Dependence among errors introduced by common parsers or shared definitions requires cluster-aware inference.
+
+Under idealised independent binomial sampling, zero observed errors in $n$ reviews gives the one-sided 95% upper error bound
+
+$$
+p_{\mathrm{upper}}=1-0.05^{1/n}.
+$$ {#eq-the-legislative-compiler-zero-error-bound}
+
+This is the exact form underlying the approximate rule of three.[^the-legislative-compiler-hanley-zero-events] To obtain bounds of 5%, 1%, and 0.1% with zero observed errors requires at least 59, 299, and 2,995 reviews, respectively. @fig-the-legislative-compiler-validation-sample-size illustrates the scale of that validation effort. These values do not apply directly to Lexifina's deliberately selected mutation tests.
+
+```{python}
+#| label: fig-the-legislative-compiler-validation-sample-size
+#| fig-cap: "One-sided 95% binomial upper error bound with zero observed errors."
+#| fig-alt: "A log-log curve shows the upper error bound falling as the number of independent reviews increases."
+#| fig-align: center
+#| echo: false
+import numpy as np
+import matplotlib.pyplot as plt
+n = np.arange(10,10001)
+bound = 100*(-np.expm1(np.log(.05)/n))
+fig, ax = plt.subplots(figsize=(10,4.8))
+ax.loglog(n,bound)
+for target in [5,1,.1]:
+    k = int(np.ceil(np.log(.05)/np.log1p(-target/100)))
+    ax.scatter(k,100*(-np.expm1(np.log(.05)/k)))
+    ax.annotate(f'{k:,} reviews', (k,target), xytext=(8,8), textcoords='offset points')
+ax.set(xlabel='Independent reviews', ylabel='Upper error bound (%)')
+ax.grid(alpha=.2, which='both')
+fig.tight_layout()
+plt.show()
+```
+
+Mutation experiments should encompass source reconstruction, exceptions, temporal scope, amendment preconditions, specification integrity, assumptions, and evidence binding, with neutral controls and independent expected outcomes. Vacuous proofs require separate satisfiability and applicability checks: proving $\forall x,A(x)\Rightarrow R(x)$ establishes little if the represented applicability predicate is never satisfied. An existence witness does not establish complete scope. Temporal holdouts and unpublished mutations should separate genuine discovery from reproduction of known answers while permitting legitimate retrieval of authoritative legal material.
+
+Independent teams should reconstruct the H.R. 930 amendment baseline and expected effects, compare their results with the reported findings, and then extend the study to representative proposals. Constitutional replication must independently examine source completeness, transition semantics, state abstraction, terminal predicates, and sensitivity to competing interpretations. European pilots could address a bounded multilingual set of provisions and selected NIS2 incident-reporting transpositions in several Member States. They must distinguish modelling errors, genuine linguistic differences, contextual resolution, and legitimate national variation.
+
+Economic evaluation should compare conventional review, AI-assisted review without persistent representations, formal methods without AI generation, and the integrated architecture at comparable assurance quality. The complete cost includes acquisition, inference, engineering, semantic review, security, revalidation, and institutional governance. A longitudinal study is necessary to establish whether reuse reduces incremental assurance expenditure rather than shifting costs elsewhere.
+
+The research hypotheses in @tbl-the-legislative-compiler-falsifiable-hypotheses define conditions under which the broader thesis would require qualification. Acceptance thresholds should be prespecified rather than chosen after observing outcomes.
+
+| Hypothesis | Evidence that would support it | Evidence that would weaken it |
+|---|---|---|
+| Structural accuracy | Independent source reconstruction confirms represented facts | Systematic parser errors invalidate findings |
+| Semantic validity | Independent review corroborates legal effects | Material omissions persist after validation |
+| Prospective effectiveness | Confirmed unintended consequences identified before enactment | Findings duplicate ordinary review or are largely false positives |
+| Generalisation | Comparable results across unseen domains and jurisdictions | Corpus-specific manual intervention dominates |
+| Economic advantage | Lower lifecycle cost at comparable assurance quality | Review and maintenance offset generation savings |
+| Knowledge accumulation | Validated reuse reduces incremental revalidation | Stale evidence or limited reuse erodes benefits |
+| Institutional improvement | Pilots improve verified maintenance and resolution | Discovery increases without remediation |
+| Operational assurance | Traceability improves control and evidence reassessment | Formal models fail to correspond to actual implementations |
+| Institutional safeguards | Effective review and contestability remain demonstrable | Operational reliance undermines independent judgment or rights |
+
+: Falsifiable research hypotheses for the Legislative Compiler. {#tbl-the-legislative-compiler-falsifiable-hypotheses}
+
+The central scientific question is not whether every area of law can become completely executable or decidable. It is where persistent formalisation provides sufficiently reliable, economically sustainable, and institutionally appropriate assurance beyond existing methods.
+
+## Conclusion: from readable law to continuously assured legislation
+
+The significance of Lexifina's investigations is clearest when the scope of their evidence is specified precisely. They do not establish that the United States federal legal corpus contains 65,288 formal contradictions. They demonstrate an emerging capacity to represent extensive legal material computationally, establish selected structural properties, examine proposed legislative transformations, and investigate model-relative institutional invariants. The distinction between the 26,199 proved records and the reading-based logical findings is fundamental, as is the difference between constitutional reachability and political probability.
+
+The federal, prospective-amendment and constitutional experiments extend the Knowledge Compiler from knowledge representation to knowledge-transformation assurance. The independent Axeyum case illustrates how source-linked executable semantics and checked solver evidence can support a different, complementary depth of assurance. The longitudinal study of legislation as a network supplies a structural foundation for maintaining these artifacts across changes. Together, these research directions support a legal-domain extension of the original cross-disciplinary Knowledge Compiler thesis, rather than a claim that any single implementation already provides the entire architecture. A maintained architecture can preserve not only an individual finding but the source, dependencies, evidence, corrective intervention, and regression property that prevents recurrence. Its cumulative value may ultimately exceed that of the isolated results it produces, provided independent validation and continuing maintenance are economically sustainable.
+
+The European Union offers a particularly compelling setting for this research, because its multilingual, multi-level legislative system already possesses significant documentary infrastructure and because the Commission has identified the management of regulatory complexity as an institutional objective. Regulatory engineering extends the same architecture into the systems governed by law, linking applicable obligations to technical properties and operational evidence. Neither development eliminates the need for empirical validation or competent institutional judgment.
+
+Gödel's concern acquires a deeper significance in this context. Locally valid operations need not preserve the global properties that motivated their creation. A computational infrastructure intended to protect those properties must itself preserve the institutional safeguards that legitimise its operation. Its assumptions and evidence must remain inspectable; its interpretations must remain contestable; its operators must remain accountable. A mathematical proof may strengthen the evidentiary basis of public decisions, but cannot independently create the authority to make them.
+
+Printing made legislation more readily reproducible. Digital repositories made it searchable and interconnected. Artificial intelligence, formal methods and persistent knowledge architectures may now make important parts of it inspectable, testable and continuously reassessable. This is a cumulative transition, not the replacement of law by mathematics. It would make uncertainty explicit, identify unintended consequences earlier, and preserve the evidence through which legal change can be independently examined. If its scientific, economic and institutional foundations prove sustainable, the Legislative Compiler will change not simply how societies read their laws, but how they maintain the rules by which they govern themselves.
+
+[^the-legislative-compiler-knowledge-compiler]: Montano, A. (2026). **The Knowledge Compiler: Can science, law, and engineering become machine-verifiable?** *4m4.it*. [Article](https://4m4.it/posts/the-knowledge-compiler-can-science-law-and-engineering-become-machine-verifiable/index.html).
+[^the-legislative-compiler-lexifina-federal-law]: Yahya, A. (2026, December 5). **Formally detecting logical errors in US law.** *Lexifina*. [Research report](https://lexifina.com/blog/logical-errors-in-us-law).
+[^the-legislative-compiler-lexifina-godel]: Yahya, A. (2026, December 7). **Formalizing Gödel's loophole.** *Lexifina*. [Research report](https://lexifina.com/blog/proving-godels-loophole-in-lean). The navigation dates this item December 8; the byline dates it December 7.
+[^the-legislative-compiler-lexifina-readme]: Lexifina. (2026). **lean-us-law.** *GitHub*. [Repository](https://github.com/lexifina/lean-us-law); [Pinned README](https://raw.githubusercontent.com/lexifina/lean-us-law/d4b263e6bcf15c8686a10246fb8ef3e392c2b04a/README.md); [Pinned aggregate results](https://raw.githubusercontent.com/lexifina/lean-us-law/d4b263e6bcf15c8686a10246fb8ef3e392c2b04a/results/summary.csv). Accessed December 8, 2026. Commit `d4b263e6bcf15c8686a10246fb8ef3e392c2b04a` identifies the reported aggregate baseline, not an independently executed build.
+[^the-legislative-compiler-von-wright-deontic-logic]: von Wright, G. H. (1951). **Deontic logic.** *Mind, 60*(237), 1–15. [DOI](https://doi.org/10.1093/mind/LX.237.1).
+[^the-legislative-compiler-hohfeld]: Hohfeld, W. N. (1913). **Some fundamental legal conceptions as applied in judicial reasoning.** *Yale Law Journal, 23*(1), 16–59. [DOI](https://doi.org/10.2307/785533).
+[^the-legislative-compiler-alchourron-bulygin]: Alchourrón, C. E., & Bulygin, E. (1971). **Normative systems.** *Springer*. [Bibliographic record](https://books.google.com/books/about/Normative_Systems.html?id=ylRtPwAACAAJ).
+[^the-legislative-compiler-allen-symbolic-logic]: Allen, L. E. (1957). **Symbolic logic: A razor-edged tool for drafting and interpreting legal documents.** *Yale Law Journal*. [Institutional repository](https://repository.law.umich.edu/facarticles/1694/).
+[^the-legislative-compiler-sergot-nationality-act]: Sergot, M. J., et al. (1986). **The British Nationality Act as a logic program.** *Communications of the ACM, 29*(5), 370–386. [DOI](https://doi.org/10.1145/5689.5920).
+[^the-legislative-compiler-reiter-default-logic]: Reiter, R. (1980). **A logic for default reasoning.** *Artificial Intelligence, 13*, 81–132. [DOI](https://doi.org/10.1016/0004-3702(80)90014-4).
+[^the-legislative-compiler-catala]: Mérigoux, D., Chataing, N., & Protzenko, J. (2021). **Catala: A programming language for the law.** *Proceedings of the ACM on Programming Languages*. [DOI](https://doi.org/10.1145/3473582); [Language documentation](https://book.catala-lang.org/en/4-1-general.html).
+[^the-legislative-compiler-oecd-rules-as-code]: Mohun, J., & Roberts, A. (2020). **Cracking the code: Rulemaking for humans and machines.** *OECD Working Papers on Public Governance*. [DOI](https://doi.org/10.1787/3afe6ba5-en).
+[^the-legislative-compiler-openfisca]: OpenFisca. (n.d.). **OpenFisca documentation.** [Technical documentation](https://openfisca.org/doc/).
+[^the-legislative-compiler-akoma-ntoso]: OASIS. (2018). **Akoma Ntoso Version 1.0.** [Standard](https://www.oasis-open.org/standard/akn-v1-0/).
+[^the-legislative-compiler-legalruleml]: OASIS. (2021). **LegalRuleML Core Specification Version 1.0.** [Standard](https://docs.oasis-open.org/legalruleml/legalruleml-core-spec/v1.0/os/legalruleml-core-spec-v1.0-os.html).
+[^the-legislative-compiler-lean-reference]: Lean FRO. (n.d.). **The Lean Language Reference.** [Technical documentation](https://lean-lang.org/doc/reference/latest/); [Proof validation](https://lean-lang.org/doc/reference/latest/ValidatingProofs/).
+[^the-legislative-compiler-lexifina-reproduce]: Lexifina. (2026). **Reproducing the federal-law corpus.** [Repository documentation](https://github.com/lexifina/lean-us-law/blob/main/REPRODUCE.md).
+[^the-legislative-compiler-lexifina-kernel]: Lexifina. (2026). **Federal-law representation and verification kernel.** [Kernel at aggregate revision](https://github.com/lexifina/lean-us-law/tree/d4b263e6bcf15c8686a10246fb8ef3e392c2b04a/UsLaw/Kernel); [Normative schema](https://raw.githubusercontent.com/lexifina/lean-us-law/d4b263e6bcf15c8686a10246fb8ef3e392c2b04a/UsLaw/Kernel/Norm.lean); [Finding evidence](https://raw.githubusercontent.com/lexifina/lean-us-law/d4b263e6bcf15c8686a10246fb8ef3e392c2b04a/UsLaw/Kernel/Fault.lean); [Finding schema](https://github.com/lexifina/lean-us-law/blob/main/results/SCHEMA.md).
+[^the-legislative-compiler-lexifina-report]: Lexifina. (2026). **Corpus report.** [Repository report](https://github.com/lexifina/lean-us-law/blob/main/REPORT.md).
+[^the-legislative-compiler-cfr-thorax-test]: United States. **49 CFR §572.164 — Thorax impact response requirements.** *Electronic Code of Federal Regulations*. [Official provision](https://www.ecfr.gov/current/title-49/section-572.164).
+[^the-legislative-compiler-cfr-chlortetracycline]: United States. **21 CFR §520.441 — Chlortetracycline.** *Electronic Code of Federal Regulations*. [Official provision](https://www.ecfr.gov/current/title-21/section-520.441).
+[^the-legislative-compiler-lexifina-mechanical-tests]: Lexifina. (2026, December 5). **Mechanical test results.** [Research report](https://lexifina.com/blog-html/logical-errors-in-us-law/mechanical-test-results.html); [Repository copy](https://github.com/lexifina/lean-us-law/blob/main/tests/mechanical-test-results.html). Earlier report results, not a new independent execution.
+[^the-legislative-compiler-cfr-tv-receivers]: United States. **47 CFR §15.117 — TV broadcast receivers.** *Electronic Code of Federal Regulations*. [Official provision](https://www.ecfr.gov/current/title-47/section-15.117).
+[^the-legislative-compiler-hr930-introduced]: United States Congress. (2025, February 4). **H.R. 930, Stop the Wait Act of 2025.** 119th Congress, introduced version. [Official bill text](https://www.govinfo.gov/content/pkg/BILLS-119hr930ih/html/BILLS-119hr930ih.htm).
+[^the-legislative-compiler-morgenstern]: Morgenstern, O. (1971, September 13). **History of the naturalization of Kurt Gödel.** *Institute for Advanced Study Archives*. [Archival document](https://albert.ias.edu/entities/archivalmaterial/9fd45e83-9706-4c1f-92de-302efdc85561); [Transcription](https://mathshistory.st-andrews.ac.uk/Extras/Godel_naturalisation/).
+[^the-legislative-compiler-suber]: Suber, P. (1990). **The paradox of self-amendment in American constitutional law.** *Stanford Literature Review, 7*, 53–78. [Institutional repository](https://dash.harvard.edu/entities/publication/73120378-963d-6bd4-e053-0100007fdf3b).
+[^the-legislative-compiler-guerra-pujol]: Guerra-Pujol, F. E. (2013). **Gödel's loophole.** *Capital University Law Review, 41*. [Research paper](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2010183).
+[^the-legislative-compiler-godel-repository]: Lexifina. (2026). **Gödel's loophole: Formal constitutional model.** [Repository](https://github.com/lexifina/lean-us-law/tree/main/Godel); [Technical report](https://raw.githubusercontent.com/lexifina/lean-us-law/main/Godel/README.md).
+[^the-legislative-compiler-constitutional-limits]: Federal Republic of Germany. **Basic Law, Article 79.** [Official English text](https://www.gesetze-im-internet.de/englisch_gg/englisch_gg.html); Italian Republic. **Constitution, Article 139.** [Official Senate text](https://www.senato.it/istituzione/la-costituzione/parte-ii/titolo-vi/sezione-ii/articolo-139); French Republic. **Constitution of 4 October 1958, Article 89.** [Official constitutional text](https://www.conseil-constitutionnel.fr/en/constitution-of-4-october-1958).
+[^the-legislative-compiler-public-law-113-287]: United States Congress. (2014, December 19). **Public Law 113-287: Enactment of Title 54.** [Official statute](https://www.govinfo.gov/content/pkg/PLAW-113publ287/html/PLAW-113publ287.htm), especially §6(e).
+[^the-legislative-compiler-uslm]: United States Government Publishing Office. (2018). **Beta USLM XML.** *GovInfo*. [Official technical overview](https://www.govinfo.gov/features/beta-uslm-xml).
+[^the-legislative-compiler-eli-implementation]: Publications Office of the European Union. (n.d.). **Implementing ELI.** *EUR-Lex*. [Official documentation](https://eur-lex.europa.eu/content/eli-register/implementing_eli.html).
+[^the-legislative-compiler-prov-o]: Lebo, T., Sahoo, S., & McGuinness, D. (Eds.). (2013). **PROV-O: The PROV ontology.** *W3C Recommendation*. [Technical specification](https://www.w3.org/TR/prov-o/).
+[^the-legislative-compiler-sacm]: Object Management Group. (2023). **Structured Assurance Case Metamodel, Version 2.3.** [Formal specification](https://www.omg.org/spec/SACM/2.3/About-SACM/).
+[^the-legislative-compiler-slsa-provenance]: Supply-chain Levels for Software Artifacts. **Build: Provenance, Version 1.2.** [Technical specification](https://slsa.dev/spec/v1.2/build-provenance).
+[^the-legislative-compiler-tfeu-legislative-acts]: European Union. (2016). **Consolidated version of the Treaty on the Functioning of the European Union.** *Official Journal, C 202*. [Official text](https://eur-lex.europa.eu/eli/treaty/tfeu_2016/oj/eng).
+[^the-legislative-compiler-teu-conferral]: European Union. (2016). **Consolidated version of the Treaty on European Union, Article 5.** [Official text](https://eur-lex.europa.eu/eli/treaty/teu_2016/art_5/oj/eng).
+[^the-legislative-compiler-commission-belgium-transposition]: CJEU. (2019, July 8). **Commission v Belgium, C-543/17.** ECLI:EU:C:2019:573. [Judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A62017CJ0543), para. 59.
+[^the-legislative-compiler-cilfit]: CJEC. (1982, October 6). **CILFIT, Case 283/81.** ECLI:EU:C:1982:335. [Judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A61981CJ0283).
+[^the-legislative-compiler-consorzio-italian-management]: CJEU. (2021, October 6). **Consorzio Italian Management and Catania Multiservizi, C-561/19.** ECLI:EU:C:2021:799. [Judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A62019CJ0561), paras. 42–44.
+[^the-legislative-compiler-cricket-st-thomas]: CJEC. (1990, March 27). **Milk Marketing Board of England and Wales v Cricket St Thomas Estate, C-372/88.** ECLI:EU:C:1990:140. [Judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A61988CJ0372).
+[^the-legislative-compiler-eu-electronic-official-journal]: Council of the European Union. (2013). **Regulation (EU) No 216/2013 on electronic publication of the Official Journal.** [Official text](https://eur-lex.europa.eu/eli/reg/2013/216/oj/eng); [2024 amending regulation](https://eur-lex.europa.eu/eli/reg/2024/741/oj/eng).
+[^the-legislative-compiler-eu-consolidated-texts]: Publications Office of the European Union. **Consolidated texts.** *EUR-Lex*. [Official explanatory documentation](https://eur-lex.europa.eu/collection/eu-law/consleg.html?locale=en).
+[^the-legislative-compiler-skoma-lux]: CJEC. (2007, December 11). **Skoma-Lux, C-161/06.** ECLI:EU:C:2007:773. [Judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A62006CJ0161).
+[^the-legislative-compiler-eu-cellar]: Publications Office of the European Union. **Cellar: Common data repository.** [Official documentation](https://op.europa.eu/en/web/cellar); [Knowledge graph documentation](https://op.europa.eu/en/web/cellar/cellar-data/metadata/knowledge-graph).
+[^the-legislative-compiler-eu-leos-edit]: European Commission. (2026). **LEOS community webinar #9: Event overview.** *Interoperable Europe Portal*. [Official event report](https://interoperable-europe.ec.europa.eu/collection/justice-law-and-security/solution/leos-open-source-software-editing-legislation/news/leos-community-webinar-9-event-overview).
+[^the-legislative-compiler-eu-better-regulation-2026]: European Commission. (2026, April 28). **A Simpler, Clearer and Better Enforced EU Rulebook.** COM(2026) 380 final. [Official communication](https://eur-lex.europa.eu/legal-content/EN/ALL/?uri=COM%3A2026%3A380%3AFIN); [Parliamentary research briefing](https://research.europarl.europa.eu/EPRS_BRI%282026%29788148?locale=EN). See pp. 3, 5 and 17 of the [Commission publication and downloadable communication](https://commission.europa.eu/publications/simpler-clearer-and-better-enforced-eu-rulebook_en). The full communication was recovered and the relevant passages checked; completion of its announced pilots has not been established.
+[^the-legislative-compiler-digitaljustice-2030]: European Commission. (2025). **DigitalJustice@2030.** COM(2025) 802 final. [Official communication](https://eur-lex.europa.eu/legal-content/EN/ALL/?uri=COM%3A2025%3A0802%3AFIN).
+[^the-legislative-compiler-eu-better-law-making-agreement]: European Parliament, Council & Commission. (2016, April 13). **Interinstitutional Agreement on Better Law-Making.** [Official agreement](https://eur-lex.europa.eu/eli/agree_interinstit/2016/512/oj/eng).
+[^the-legislative-compiler-james-elliott]: CJEU. (2016, October 27). **James Elliott Construction v Irish Asphalt, C-613/14.** ECLI:EU:C:2016:821. [Judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A62014CJ0613).
+[^the-legislative-compiler-public-resource-org]: CJEU. (2024, March 5). **Public.Resource.Org and Right to Know v Commission, C-588/21 P.** ECLI:EU:C:2024:201. [Judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A62021CJ0588).
+[^the-legislative-compiler-nis2]: European Parliament & Council. (2022, December 14). **Directive (EU) 2022/2555 (NIS2 Directive).** [Official text](https://eur-lex.europa.eu/eli/dir/2022/2555/oj/eng).
+[^the-legislative-compiler-cra]: European Parliament & Council. (2024, October 23). **Regulation (EU) 2024/2847 (Cyber Resilience Act).** [Official text](https://eur-lex.europa.eu/eli/reg/2024/2847/oj/eng), especially Articles 3, 14, 69 and 71.
+[^the-legislative-compiler-italian-nis-decree]: Repubblica Italiana. (2024, September 4). **Decreto legislativo n. 138/2024.** [Official multiversion text](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.codiceRedazionale=24G00155&atto.dataPubblicazioneGazzetta=2024-10-01&tipoDettaglio=multivigenza). See also the ACN determinations cited separately below.
+[^the-legislative-compiler-acn-determinations]: Agenzia per la cybersicurezza nazionale. (2025, December 19). **Determinazione n. 379907/2025.** [Agency document locator](https://www.acn.gov.it/portale/documents/d/guest/detacn_obblighi_2511-v3_signed); [Copy hosted by Assolombarda](https://www.assolombarda.it/servizi/industria-innovazione-e-qualita/documenti/determinazione-acn-n-379907), Articles 2, 3 and 9. Agenzia per la cybersicurezza nazionale. (2026, April 13). **Determinazione n. 127434/2026.** [Agency document locator](https://www.acn.gov.it/portale/documents/d/guest/detacn_misuresicurezza-v4_post); [Copy hosted by Assolombarda](https://www.assolombarda.it/servizi/industria-innovazione-e-qualita/documenti/determina-127434-2026), Article 1. The copies establish the provisions discussed here; digital signatures and all annexes have not been independently authenticated or audited.
+[^the-legislative-compiler-nis2-implementing-regulation]: European Commission. (2024, October 17). **Commission Implementing Regulation (EU) 2024/2690.** [Official text](https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj/eng).
+[^the-legislative-compiler-iec-62443-3-2]: IEC. (2020). **IEC 62443-3-2:2020 — Security risk assessment for system design.** [Official standard description](https://webstore.iec.ch/en/publication/30727).
+[^the-legislative-compiler-iec-62443-3-3]: IEC. (2013). **IEC 62443-3-3:2013 — System security requirements and security levels.** [Official standard description](https://webstore.iec.ch/en/publication/7033). No full clause-level conformity assessment is claimed.
+[^the-legislative-compiler-nist-ot-security]: Stouffer, K., et al. (2023). **Guide to operational technology (OT) security.** *NIST SP 800-82 Rev. 3*. [DOI](https://doi.org/10.6028/NIST.SP.800-82r3).
+[^the-legislative-compiler-fleischer-arbitrage]: Fleischer, V. (2010). **Regulatory arbitrage.** *Texas Law Review, 89*. [Research paper](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=1567212).
+[^the-legislative-compiler-marjosola-arbitrage]: Marjosola, H. (2021). **The problem of regulatory arbitrage: A transaction cost economics perspective.** *Regulation & Governance, 15*(2), 388–407. [DOI](https://doi.org/10.1111/rego.12287).
+[^the-legislative-compiler-emsland-starke]: CJEC. (2000, December 14). **Emsland-Stärke, C-110/99.** ECLI:EU:C:2000:695. [Judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A61999CJ0110), paras. 52–53.
+[^the-legislative-compiler-legalsim]: Badhe, S. (2025). **LegalSim: Multi-agent simulation of legal systems for discovering procedural exploits.** *Natural Legal Language Processing Workshop 2025*, 370–381. [DOI](https://doi.org/10.18653/v1/2025.nllp-1.27); [Conference paper](https://aclanthology.org/2025.nllp-1.27/).
+[^the-legislative-compiler-oecd-action12]: OECD. (2015). **Mandatory disclosure rules, Action 12 — 2015 final report.** *OECD/G20 BEPS Project*. [DOI](https://doi.org/10.1787/9789264241442-en).
+[^the-legislative-compiler-dac6]: Council of the European Union. (2018, May 25). **Council Directive (EU) 2018/822.** [Official text](https://eur-lex.europa.eu/eli/dir/2018/822/oj/eng).
+[^the-legislative-compiler-cert-disclosure]: Householder, A. D., Wassermann, G., Manion, A., & King, C. (2017). **The CERT guide to coordinated vulnerability disclosure.** *Software Engineering Institute*. [DOI](https://doi.org/10.1184/R1/12367340.v1).
+[^the-legislative-compiler-venice-rule-of-law]: Venice Commission. (2025, December). **Updated Rule of Law Checklist.** *Council of Europe*, CDL-AD(2025)002. [Adopted text](https://www.coe.int/en/web/venice-commission/-/cdl-ad-2025-002-e).
+[^the-legislative-compiler-eu-charter]: European Union. (2012). **Charter of Fundamental Rights of the European Union.** [Official text](https://eur-lex.europa.eu/eli/treaty/char_2012/oj/eng).
+[^the-legislative-compiler-gdpr]: European Parliament & Council. (2016). **Regulation (EU) 2016/679 (General Data Protection Regulation).** [Official text](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng).
+[^the-legislative-compiler-schufa]: CJEU. (2023, December 7). **SCHUFA Holding (Scoring), C-634/21.** ECLI:EU:C:2023:957. [Judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A62021CJ0634).
+[^the-legislative-compiler-dun-bradstreet]: CJEU. (2025, February 27). **Dun & Bradstreet Austria, C-203/22.** ECLI:EU:C:2025:117. [Judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A62022CJ0203).
+[^the-legislative-compiler-ai-act]: European Parliament & Council. (2024, June 13). **Regulation (EU) 2024/1689 (Artificial Intelligence Act).** [Original text](https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng); [Consolidated version of 27 July 2026](https://eur-lex.europa.eu/eli/reg/2024/1689/2026-07-27/eng).
+[^the-legislative-compiler-ai-omnibus-2026]: European Parliament & Council. (2026, July 8). **Regulation (EU) 2026/1744 (Digital Omnibus on AI).** [Amending regulation](https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng); [Commission implementation overview](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai). See Article 1(40)(b), p. 35 of the [Official Journal PDF](https://eur-lex.europa.eu/legal-content/ENG/TXT/PDF/?uri=OJ%3AL_202601744).
+[^the-legislative-compiler-consiglio-stato-8472]: Consiglio di Stato, Sezione VI. (2019, December 13). **Sentenza n. 8472/2019.** [Institutional case summary](https://www.giustizia-amministrativa.it/it/web/guest/-/utilizzo-degli-algoritmi-nel-procedimento-amministrativo); [Judgment transcription](https://www.eius.it/giurisprudenza/2019/760).
+[^the-legislative-compiler-italian-ai-law]: Repubblica Italiana. (2025, September 23). **Legge n. 132/2025: Disposizioni e deleghe al Governo in materia di intelligenza artificiale.** [Official multiversion text](https://www.normattiva.it/eli/id/2025/09/25/25G00143/CONSOLIDATED/20260924); [University transcription](https://olympus.uniurb.it/index.php?id=35283%3Alegge-23-settembre-2025%2C-n-132-disposizioni-e-deleghe-al-governo-in-materia-di-intelligenza-artificiale&option=com_content&view=article). Relevant provisions were corroborated through indexed and university material; complete official article retrieval was restricted.
+[^the-legislative-compiler-coe-ai-convention]: Council of Europe. (2024). **Framework Convention on Artificial Intelligence and Human Rights, Democracy and the Rule of Law.** CETS No. 225. [Convention overview](https://www.coe.int/en/web/artificial-intelligence/the-framework-convention-on-artificial-intelligence); [Treaty status](https://www.coe.int/en/web/conventions/full-list?module=signatures-by-treaty&treatynum=225).
+[^the-legislative-compiler-national-academies-reproducibility]: National Academies of Sciences, Engineering, and Medicine. (2019). **Reproducibility and replicability in science.** *National Academies Press*. [DOI](https://doi.org/10.17226/25303).
+[^the-legislative-compiler-acm-artifact-evaluation]: ACM. (2020). **Artifact review and badging, Version 1.1.** [Official policy](https://www.acm.org/publications/policies/artifact-review-and-badging-current).
+[^the-legislative-compiler-legalbench]: Guha, N., et al. (2023). **LegalBench: A collaboratively built benchmark for measuring legal reasoning in large language models.** *Advances in Neural Information Processing Systems, 36*. [Benchmark documentation](https://hazyresearch.stanford.edu/legalbench/).
+[^the-legislative-compiler-hanley-zero-events]: Hanley, J. A., & Lippman-Hand, A. (1983). **If nothing goes wrong, is everything all right? Interpreting zero numerators.** *JAMA, 249*(13), 1743–1745. [DOI](https://doi.org/10.1001/jama.1983.03330370053031).
+
+[^the-legislative-compiler-bommarito-katz-2010]: Bommarito, M. J., II, & Katz, D. M. (2010). **A mathematical approach to the study of the United States Code.** *Physica A: Statistical Mechanics and its Applications, 389*(19), 4195–4200. [DOI](https://doi.org/10.1016/j.physa.2010.05.057); [Preprint](https://arxiv.org/abs/1003.4146).
+[^the-legislative-compiler-katz-bommarito-2014]: Katz, D. M., & Bommarito, M. J., II. (2014). **Measuring the complexity of the law: The United States Code.** *Artificial Intelligence and Law, 22*, 337–374. [DOI](https://doi.org/10.1007/s10506-014-9160-8); [Publisher record](https://link.springer.com/article/10.1007/s10506-014-9160-8).
+[^the-legislative-compiler-coupette-et-al-2021]: Coupette, C., Beckedorf, J., Hartung, D., Bommarito, M., & Katz, D. M. (2021). **Measuring law over time: A network analytical framework with an application to statutes and regulations in the United States and Germany.** *Frontiers in Physics, 9*, 658463. [DOI and open-access article](https://doi.org/10.3389/fphy.2021.658463).
+[^the-legislative-compiler-law-smells]: Coupette, C., Hartung, D., Beckedorf, J., Böther, M., & Katz, D. M. (2023). **Law smells: Defining and detecting problematic patterns in legal drafting.** *Artificial Intelligence and Law, 31*, 335–368. Published online in 2022. [DOI and article](https://doi.org/10.1007/s10506-022-09315-w). [Research implementation archive](https://doi.org/10.5281/zenodo.6468193).
+[^the-legislative-compiler-axeyum-case]: Axeyum. (2026). **Checked rules from the U.S. Code.** *Axeyum Rules as Code*. [Technical case study](https://axeyum.com/rules-as-code); [Project repository](https://github.com/mjbommar/axeyum). Reported engine revision `5a9a70189`; the date identifies the published measurements, not necessarily the page's original publication date. The reported execution results have not been independently replicated for this article.
+[^the-legislative-compiler-cfaa-2023]: United States Government Publishing Office. (2023 ed.). **18 USC §1030: Fraud and related activity in connection with computers.** *United States Code*. [Official source text](https://www.govinfo.gov/content/pkg/USCODE-2023-title18/html/USCODE-2023-title18-partI-chap47-sec1030.htm). Used here to match the edition selected by the Axeyum experiment, not as a claim about all subsequent amendments or current litigation.
+[^the-legislative-compiler-axeyum-model]: Axeyum. (2026). **CFAA-1030-v0: Provision-keyed rule model.** *Source repository, revision 5a9a70189*. [Rule model](https://raw.githubusercontent.com/mjbommar/axeyum/5a9a70189/docs/rules-as-code/examples/cfaa-1030-v0/rules.json).
+[^the-legislative-compiler-axeyum-compiler]: Axeyum. (2026). **Rule intermediate representation compiler and validation suite.** *Source repository, revision 5a9a70189*. [Compiler](https://raw.githubusercontent.com/mjbommar/axeyum/5a9a70189/scripts/rules_ir.py); [Validation code](https://raw.githubusercontent.com/mjbommar/axeyum/5a9a70189/scripts/validate-rules-as-code.py).
+[^the-legislative-compiler-axeyum-equivalence]: Axeyum. (2026). **Implementation equivalence: Generated SMT-LIB obligation.** *Source repository, revision 5a9a70189*. [Formal query](https://raw.githubusercontent.com/mjbommar/axeyum/5a9a70189/docs/rules-as-code/examples/cfaa-1030-v0/smt2/implementation-equivalence-unsat.smt2). The query was inspected; its reported UNSAT certificate was not independently rechecked.
+[^the-legislative-compiler-bommarito-formalisation-pilot]: Bommarito, M. (2026, December 7). **What it would mean to compile the law.** *michaelbommarito.com*. [Report of the author's automated-formalisation experiments](https://michaelbommarito.com/blog/compiling-the-law/#where-automating-level-3-breaks-down). The unit-error example and Title 3 pilot are author-reported and not independently replicated.
+[^the-legislative-compiler-usc8331]: Office of the Law Revision Counsel. (n.d.). **5 USC §8331: Definitions.** *United States Code*. [Official text](https://uscode.house.gov/us/usc/t5/s8331/). See paragraph (1)(E); the example isolates a monetary and temporal condition and does not determine retirement eligibility.
+
