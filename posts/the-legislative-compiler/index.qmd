@@ -9,12 +9,12 @@ abstract: |
 
   This article examines the architecture, formal foundations, empirical findings, and limitations of these investigations, distinguishing deductive validity from semantic fidelity, legal authority, and political feasibility. It develops a reference architecture for legislative technical-debt management, continuous legislative integration, and regulatory engineering, with particular attention to the European Union's multilingual and multi-level legal order. The central hypothesis is that persistent, versioned knowledge representations and independent verification could transform assurance into an integral component of rulemaking, without substituting computational authority for democratic legitimacy. An independent research programme is proposed to test the scientific, economic, and institutional feasibility of that hypothesis.
 author: "Antonio Montano"
-date: "2026-12-08"
-date-modified: "2026-12-09"
+date: "2026-12-10"
+date-modified: "2026-12-10"
 categories: [machine learning, report, software systems, 🇬🇧]
 audiences: analyst, executive, practitioner, subject-matter expert, technical specialist
 difficulty: intermediate
-draft: true
+image: "lady-justice.png"
 ---
 
 ## When legislation becomes a computational object
@@ -25,9 +25,287 @@ Two investigations published by Alan Yahya at Lexifina in December 2026 provide 
 
 A legal search engine retrieves relevant provisions; a language model may summarise or interpret them. Neither activity inherently preserves a formal relationship between the source, the interpretation, and a checked property. A legislative compiler would make that relationship a persistent object. It would also examine what happens when legislation changes, identify potentially invalidated properties, and retain the evidence needed to investigate and correct unintended consequences.
 
-The empirical analysis examines the federal corpus, the prospective examination of H.R. 930, the constitutional reachability investigation, and, independently, Axeyum’s bounded executable statutory model. The analysis draws on published artifacts, selected source checks and established legal-network research; it is not a full independent replication of the formal experiments. Unless otherwise specified, the federal-corpus figures refer to repository commit `d4b263e6bcf15c8686a10246fb8ef3e392c2b04a`, whose README and aggregate results were checked on 8 December 2026. Earlier mutation and source-reconstruction reports are identified separately rather than attributed to a fresh execution of that revision. The project remains under development, including separate state-law work outside the federal counts discussed here.[^the-legislative-compiler-lexifina-readme]
+The empirical analysis examines the federal corpus, the prospective examination of H.R. 930, the constitutional reachability investigation, and, independently, Axeyum’s bounded executable statutory model. The specification-engineering analysis draws on established requirements research and SafeDocs as a non-legal comparison, returning to the earlier Knowledge Compiler’s cross-domain architecture without treating engineering results as direct evidence of legal accuracy. The analysis draws on published artifacts, selected source checks and established legal-network research; it is not a full independent replication of the formal experiments. Unless otherwise specified, the federal-corpus figures refer to repository commit `d4b263e6bcf15c8686a10246fb8ef3e392c2b04a`, whose README and aggregate results were checked on 8 December 2026. Earlier mutation and source-reconstruction reports are identified separately rather than attributed to a fresh execution of that revision. The project remains under development, including separate state-law work outside the federal counts discussed here.[^the-legislative-compiler-lexifina-readme]
 
-## The intellectual foundations of computational law
+## Why law is not mathematics: the limits of formal coherence
+
+The expression *Legislative Compiler* could suggest a misleading interpretation of the technological developments examined in this article. A reader might reasonably imagine that legislation constitutes an imperfect mathematical system whose inconsistencies can progressively be identified and corrected until the entire legal order becomes complete, coherent, and unambiguous.
+
+Such an interpretation would misunderstand both the nature of law and the foundations of mathematics. The objective of legislative formalisation is not to transform the legal order into a closed axiomatic system. It is to make selected properties of legislative knowledge computationally inspectable, while preserving the distinction between deductive consequences, interpretative judgments, unresolved normative conflicts, and decisions requiring legitimate institutional authority.
+
+Before examining the empirical results of Lexifina and other computational legal research, it is therefore necessary to establish the boundaries of the analogy between mathematics, software engineering, and legislation.
+
+### The impossibility of complete formal certainty, even in mathematics
+
+Mathematics might appear to provide an ideal model for legislative formalisation. Mathematical theories can be constructed from explicitly specified axioms, definitions, and inference rules, while proof assistants can mechanically establish whether a derivation conforms to the corresponding formal system.
+
+However, even within mathematics, this architecture does not provide unlimited deductive completeness. In 1931, Kurt Gödel established fundamental limitations concerning the completeness and consistency of sufficiently expressive formal systems. His results were subsequently strengthened by Barkley Rosser in 1936.[^the-legislative-compiler-godel-formal-incompleteness][^the-legislative-compiler-rosser-incompleteness]
+
+In its modern Gödel–Rosser formulation, the first incompleteness theorem establishes that a consistent, effectively axiomatised formal theory $T$ capable of representing a sufficient fragment of arithmetic cannot be syntactically complete. There exists a sentence $\varphi$ in the language of that theory such that neither $\varphi$ nor its negation can be derived within it:
+
+$$
+T\nvdash\varphi
+\qquad\text{and}\qquad
+T\nvdash\neg\varphi.
+$$ {#eq-the-legislative-compiler-mathematical-incompleteness}
+
+The second incompleteness theorem establishes, under the relevant formal conditions, that such a consistent theory cannot prove its own consistency through the standard internal representation of that property:
+
+$$
+T\nvdash\operatorname{Con}(T).
+$$ {#eq-the-legislative-compiler-internal-consistency}
+
+These results do not imply that mathematics is necessarily contradictory, that mathematical knowledge is unreliable, or that individual mathematical propositions cannot be established with certainty relative to their formal assumptions. They establish limits on what sufficiently expressive formal theories can prove using their own axioms and inference mechanisms.
+
+An undecidable proposition may become decidable after extending the theory with additional axioms. Nevertheless, if the extended theory remains consistent, effectively axiomatised, and sufficiently expressive, the incompleteness result applies again. Consequently, increasing computational capacity or improving automated theorem provers cannot eliminate this fundamental limitation. This distinction is particularly important for interpreting recent advances in AI-assisted mathematical discovery. Artificial intelligence may make previously inaccessible proofs computationally attainable. It cannot, merely by becoming more capable, remove the mathematical conditions established by Gödel's theorems.
+
+The relevance to legislative formalisation is methodological rather than a direct application of the incompleteness theorems. Before expecting a computational representation of law to achieve universal coherence and completeness, one should recognise that even precisely defined mathematical theories encounter fundamental limits to deductive completeness. Law introduces additional and substantially different sources of indeterminacy.
+
+### Consistency, completeness, decidability and correctness are different properties
+
+The difficulty becomes clearer when several concepts frequently conflated in discussions of formal verification are separated.
+
+As shown in @tbl-the-legislative-compiler-foundational-limits, a formal system may possess one desirable property without possessing the others.
+
+| Property | Meaning |
+|---|---|
+| Consistency | The system does not derive both a proposition and its negation, under the relevant classical deductive semantics |
+| Completeness | Every sentence in the specified language can be proved or disproved within the theory |
+| Decidability | A terminating computational procedure exists for determining the relevant property of every admissible input |
+| Satisfiability | At least one model or assignment satisfies the specified constraints |
+| Semantic fidelity | The formal representation adequately captures the intended meaning of its source |
+| Normative adequacy | The represented requirements appropriately reflect the legally justified rights, duties, objectives, and constraints |
+| Institutional validity | The rules, interpretations, or decisions possess the authority attributed to them |
+
+: Distinct mathematical, semantic, normative, and institutional properties relevant to legislative formalisation. None should be inferred automatically from the others. {#tbl-the-legislative-compiler-foundational-limits}
+
+A mathematical theory may be consistent without being complete. A computational representation may be decidable while inadequately representing the source. A collection of legal requirements may be jointly satisfiable while producing undesirable or unjust consequences. In particular, the logical consistency of a legal model does not establish the justice, proportionality, effectiveness, constitutionality, or democratic legitimacy of the represented rules.
+
+A formally consistent legal system could establish profoundly discriminatory obligations. It could distribute economic responsibilities irrationally, create harmful incentives, or fail to protect fundamental rights. Formal consistency is therefore a potentially desirable quality of selected normative relationships, not a sufficient definition of legislative quality.
+
+### Mathematical axioms and legal norms have different functions
+
+The comparison between mathematical axioms and legal norms conceals another fundamental distinction. Mathematical axioms establish the premises of a formal theory. Legal norms establish obligations, permissions, prohibitions, entitlements, competences, procedures, and other institutional relationships governing human conduct.
+
+Whereas a mathematical investigation may hold its axioms fixed while examining their deductive consequences, the legal system contains mechanisms through which its own norms can be created, interpreted, amended, suspended, displaced, or repealed. The rules governing these transformations are themselves part of the legal order.
+
+Moreover, legal norms are not simply propositions describing facts. A requirement that an organisation implement a particular security measure is not a prediction that the organisation has implemented that measure. Its violation does not ordinarily falsify the norm; it may instead establish a legally relevant condition of non-compliance.
+
+Similarly, the existence of two incompatible obligations does not necessarily mean that the entire legal order has become logically unusable. Alchourrón and Bulygin examined these problems in their foundational work on normative systems and, subsequently, in their 1976 investigation of the concept of a legal order. Their research distinguishes the analysis of normative relationships, contradictions, gaps, and indeterminacy from the institutional processes through which those conditions may be addressed.[^the-legislative-compiler-alchourron-bulygin][^the-legislative-compiler-concept-legal-order]
+
+The existence of a computationally identifiable problem does not necessarily determine the appropriate legal response. This distinction becomes central when formal verification is applied to legislation.
+
+### The difference between logical contradiction and normative incompatibility
+
+Consider two hypothetical obligations applying to the same actor under identical factual and temporal circumstances:
+
+$$
+O(A)
+\qquad\text{and}\qquad
+O(\neg A)
+$$
+
+where $O$ denotes obligation and $A$ denotes a particular action.
+
+If both obligations apply without qualification, the actor cannot simultaneously perform and refrain from performing the action. This constitutes a practical incompatibility between the obligations under the declared assumptions. Whether it also constitutes a formal contradiction depends on the adopted normative logic.
+
+Before classifying the situation as a legislative defect, several questions must be examined. One rule may establish an exception to the other. The obligations may derive from instruments possessing different legal authority. Their apparent simultaneous applicability may disappear when the relevant temporal provisions, jurisdictional conditions, or judicial interpretations are considered.
+
+The legal system may already contain mechanisms for resolving the apparent conflict. Where these mechanisms do not establish a determinate result, however, several possible interventions remain available: modifying either obligation, introducing an exception, establishing a priority relationship, or reconsidering both requirements.
+
+A theorem demonstrating that the obligations cannot be satisfied simultaneously does not independently establish which intervention is appropriate. This distinction is illustrated in @fig-the-legislative-compiler-conflict-resolution-boundary.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-conflict-resolution-boundary
+%%| fig-cap: "The identification of a normative incompatibility does not uniquely determine its legal resolution. Formal evidence, applicable precedence rules, interpretation and institutional authority contribute different elements to the resolution process."
+%%| fig-alt: "Two apparently incompatible obligations enter a formal verification process. If simultaneous satisfaction is possible, the apparent conflict is dismissed within the assessed model. If incompatibility is established, existing legal priority rules and exceptions are examined. Where those mechanisms do not resolve the conflict, alternative interventions are evaluated by the competent institution."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    A["Norm A: obligation to act"]
+    B["Norm B: obligation not to act"]
+    S[(Scope and interpretation assumptions)]
+
+    subgraph FORMAL["Formal assessment"]
+        V(Test simultaneous satisfiability)
+        Q{Joint satisfaction possible?}
+        C[(Model-relative incompatibility)]
+        N[(No incompatibility under assessed assumptions)]
+
+        V --> Q
+        Q -->|Yes| N
+        Q -->|No| C
+    end
+
+    A --> V
+    B --> V
+    S -.-> V
+
+    subgraph LEGAL["Legal and institutional assessment"]
+        R(Examine precedence, exceptions and interpretations)
+        P{Conflict resolved by applicable law?}
+        D[(Legally justified resolution)]
+        E(Evaluate alternative interventions)
+
+        R --> P
+        P -->|Yes| D
+        P -->|No or disputed| E
+
+        X[Modify norm A]
+        Y[Modify norm B]
+        Z[Introduce exceptions or revise both]
+
+        E --> X
+        E --> Y
+        E --> Z
+
+        X --> H[Competent institution]
+        Y --> H
+        Z --> H
+
+        H --> U[(Authorised decision and reasons)]
+    end
+
+    C --> R
+    U --> W(Reverify resulting normative relationships)
+    W -.->|New assessment| V
+```
+
+The significance of this distinction extends beyond the current capabilities of artificial intelligence. Even a hypothetically perfect theorem prover would require additional normative premises to determine which correction should be preferred. Those premises may concern fundamental rights, legislative objectives, economic consequences, institutional competences, or political choices. Their selection cannot be disguised as an exclusively technical operation.
+
+### Why local inconsistencies do not invalidate the entire legal order
+
+Classical logic admits the principle of explosion, traditionally expressed as *ex falso quodlibet*. From contradictory premises, an arbitrary proposition may be derived:
+
+$$
+P,\neg P\vdash Q.
+$$
+
+An unqualified representation of the entire legal order as a single classical axiomatic theory could therefore introduce a serious modelling deficiency if incompatible legal propositions were indiscriminately included as contradictory premises. Actual legal systems do not ordinarily behave in this manner. A conflict between two tax provisions does not invalidate every rule of criminal law. An unresolved administrative interpretation does not eliminate the legal effectiveness of unrelated contractual obligations.
+
+Legal reasoning relies on scope, hierarchy, exceptions, jurisdiction, temporal applicability, and argumentative mechanisms that permit many determinations to remain operational despite local uncertainty or conflict. Research in computational law has consequently developed approaches addressing defeasibility, normative modalities, competing arguments, and inconsistency-tolerant reasoning. Prakken and Sartor, for example, developed formal mechanisms for defeasible legal argumentation in which competing arguments can be assessed through priorities among rules.[^the-legislative-compiler-prakken-sartor-defeasible-priorities]
+
+These approaches need not be viewed as alternatives to proof assistants. Lean can serve as a mathematical environment in which different object-level logics, normative systems, and conflict-resolution mechanisms are defined and their properties investigated. The use of a proof assistant does not require the assumption that every legal norm is an unquestionable axiom within one globally consistent classical theory. Indeed, a perfectly consistent mathematical representation can describe a legal system containing mutually incompatible obligations. The consistency of the representation and the compatibility of the represented obligations are different properties.
+
+### Some indeterminacy is an intended characteristic of law
+
+A further limitation arises from the relationship between legal language and the changing circumstances that legislation must regulate. H. L. A. Hart's analysis of legal language distinguishes relatively settled applications of general rules from borderline circumstances in which their application remains contestable.[^the-legislative-compiler-hart-legal-indeterminacy] This characteristic, subsequently associated with the concept of the *open texture of law*, does not necessarily constitute a drafting defect.
+
+Legislation frequently employs general standards because the legislature cannot exhaustively anticipate the circumstances in which those standards will apply. European cybersecurity legislation provides a particularly relevant example. Article 21 of the NIS2 Directive requires appropriate and proportionate technical, operational, and organisational cybersecurity risk-management measures.[^the-legislative-compiler-nis2] The requirement deliberately accommodates differences among organisations, technological architectures, operational constraints, and evolving threats. Replacing it with a fixed and exhaustive catalogue of technical controls could improve mechanical decidability while undermining its capacity to address previously unforeseen risks.
+
+A formal representation can identify applicability conditions, explicit obligations, mandatory constraints, and the evidence required to support proportionality assessments. It can also establish properties of particular engineering implementations. It cannot independently derive a universally adequate cybersecurity architecture from the general wording of Article 21. The missing specificity must be supplied through risk assessment, technical knowledge, relevant legal interpretation, and appropriately justified engineering decisions. This does not make the requirement unsuitable for computational treatment. It establishes the appropriate boundary of its formalisation.
+
+### A taxonomy of legislative indeterminacy
+
+The preceding distinctions reveal several fundamentally different phenomena that might appear superficially similar within an automated legislative analysis.
+
+Their classification matters because different phenomena require different mechanisms of resolution, as illustrated in @tbl-the-legislative-compiler-indeterminacy-taxonomy.
+
+| Phenomenon | Example | Appropriate treatment |
+|---|---|---|
+| Documentary defect | Incorrect statutory reference | Source verification and, where necessary, technical correction |
+| Arithmetic inconsistency | Incompatible numerical conversions | Mathematical verification and identification of the authoritative value |
+| Apparent normative conflict | General obligation and specific exception | Examination of applicable scope and precedence |
+| Genuine normative incompatibility | Simultaneously applicable duties that cannot both be fulfilled | Legal interpretation, adjudication, or authorised reform |
+| Semantic ambiguity | Competing readings of a statutory definition | Qualified interpretation and comparison of consequences |
+| Open-textured requirement | Appropriate and proportionate security measures | Contextual assessment and requirements engineering |
+| Factual uncertainty | Insufficient evidence to establish applicability | Evidence acquisition and qualified determination |
+| Legislative gap | Novel circumstances not adequately addressed by existing rules | Interpretation, where authorised, or legislative intervention |
+| Conflict of principles | Privacy and freedom of expression | Legally justified balancing |
+| Deliberate discretion | Authority empowered to select among permitted measures | Reasoned institutional judgment |
+| Political disagreement | Competing allocations of regulatory costs and responsibilities | Democratic deliberation |
+
+: Different classes of legislative and normative indeterminacy. Only some correspond to defects that can be resolved through predominantly mechanical procedures. {#tbl-the-legislative-compiler-indeterminacy-taxonomy}
+
+An automated legislative assurance infrastructure should preserve these distinctions rather than classify every unresolved condition as a failure of the legal system. A mechanically detected documentary anomaly may justify a correction. A conflict between constitutional principles may instead require an assessment of proportionality. A deliberate delegation of discretion may represent a legitimate legislative design choice rather than a deficiency. Reducing the number of unresolved findings is therefore not, by itself, an adequate measure of legislative improvement.
+
+In some circumstances, the scientifically and legally correct result consists precisely in recognising that the available sources do not uniquely determine the outcome.
+
+### Beyond the ideal of a perfect legal system
+
+The limits examined above suggest a distinction among three levels of computational legislative assurance:
+
+1. There are properties that can be established mechanically from sufficiently precise representations: numerical relationships, documentary structures, selected reference dependencies, and explicitly specified logical constraints.
+2. There are properties that can be established only relative to declared interpretations, factual assumptions, and normative models. Different defensible representations may produce different conclusions without either containing an internal mathematical defect.
+3. There are questions whose resolution requires the exercise of legally constituted judgment or political authority. Computational analysis may expose the consequences of alternative decisions, but cannot independently establish which decision ought to acquire binding legal effect.
+
+These three levels coexist within the proposed Legislative Compiler architecture. Their distinction is illustrated in @fig-the-legislative-compiler-limits-of-formalisation.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-limits-of-formalisation
+%%| fig-cap: "The limits of formal assurance in mathematics and legislation. Mathematics encounters intrinsic deductive limitations, while law additionally involves semantic underdetermination, factual uncertainty, normative conflict and institutional authority. The Legislative Compiler produces differentiated assurance outcomes rather than a universally complete and consistent legal theory."
+%%| fig-alt: "Formal mathematics encounters incompleteness and undecidability under their respective conditions. Legislative knowledge introduces additional semantic, factual, temporal, normative and institutional uncertainties. A bounded computational representation supports mechanical findings, interpretation-dependent conclusions, explicit indeterminacy and evidence for authorised decisions."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    subgraph MATH["Formal mathematics"]
+        A[(Axioms and definitions)]
+        B(Deductive reasoning)
+        C[(Established theorems)]
+        D["Incompleteness and undecidability<br/>under their respective conditions"]
+
+        A --> B
+        B --> C
+        D -.->|Limits deductive capabilities| B
+    end
+
+    subgraph LAW["Additional characteristics of law"]
+        L[(Authoritative legal sources)]
+        S["Semantic underdetermination"]
+        F["Factual and temporal uncertainty"]
+        N["Normative conflict and discretion"]
+        I["Institutional authority"]
+    end
+
+    subgraph COMPILER["Legislative Compiler"]
+        R(Construct bounded formal representations)
+        V(Verify independently justified properties)
+
+        R --> V
+    end
+
+    L --> R
+    S -.-> R
+    F -.-> R
+    N -.-> R
+    D -.->|Also applies where formal hypotheses hold| V
+
+    subgraph RESULTS["Differentiated assurance outcomes"]
+        E[(Mechanically established properties)]
+        G[(Interpretation-dependent results)]
+        H[(Explicit unresolved questions)]
+        J[(Evidence for institutional decisions)]
+    end
+
+    V --> E
+    V --> G
+    V --> H
+    V --> J
+
+    I -.->|Determines legal competence| K[Competent institutions]
+    J --> K
+    H --> K
+    K --> P[(Authorised determinations)]
+    P -.->|Updates sources or interpretations| R
+```
+
+The architecture does not seek to convert every legal question into a decidable computational problem. It seeks to distinguish those questions for which such treatment is possible from those requiring additional assumptions, evidence, interpretation, or institutional judgment. This distinction also clarifies the significance of the Lexifina investigations examined in the following sections.
+
+Representing millions of legislative provisions in Lean does not establish that the corresponding legal order has acquired complete executable semantics. Mechanically proving thousands of properties concerning documentary structures and references does not establish that thousands of substantive legal contradictions have been resolved. Nor would the correction of every currently detected defect establish the completeness, consistency, justice, or effectiveness of the legal system.
+
+What these investigations demonstrate is a more bounded but potentially transformative capability: the systematic production of inspectable computational evidence concerning selected properties of legislative knowledge.
+
+### Uncertainty as a first-class knowledge object
+
+The original Knowledge Compiler thesis should consequently be extended in one important respect. A mature knowledge infrastructure must preserve not only established propositions, but also the boundaries of what has been established. These boundaries may arise from mathematical independence, incomplete factual knowledge, insufficiently specified semantics, competing normative interpretations, or unresolved institutional decisions. They possess different origins and require different treatment.
+
+A computational system that silently transforms these conditions into determinate answers would not necessarily improve knowledge. It could instead conceal uncertainty behind the appearance of mathematical precision. The appropriate objective is to represent the uncertainty itself: its origin, scope, assumptions, competing resolutions, available evidence, and the conditions under which it could be reduced or resolved.
+
+Legislative formalisation should therefore not be evaluated according to its ability to eliminate every disagreement. It should be evaluated according to its capacity to make the sources and consequences of disagreement more explicit, while establishing mechanically those properties that genuinely admit mechanical verification.
+
+This is the fundamental boundary of the Legislative Compiler. Its objective is not the construction of a perfect legal system, but the development of a legal knowledge infrastructure capable of distinguishing what can be proved, what remains uncertain, what must be interpreted, and what must legitimately be decided.
+
+## The intellectual foundations of computational lawA
 
 The formal representation of law predates both generative AI and contemporary proof assistants. Deontic logic provides a vocabulary for reasoning about obligations, prohibitions, and permissions; Hohfeld's analysis of legal relations distinguishes claims, privileges, powers, and immunities, exposing relationships that cannot adequately be represented as undifferentiated duties.[^the-legislative-compiler-von-wright-deontic-logic][^the-legislative-compiler-hohfeld] Alchourrón and Bulygin studied normative systems in terms of cases, normative solutions, consistency, and completeness. Layman Allen investigated the application of symbolic logic to legislative drafting and the ambiguities produced by natural-language connectives.[^the-legislative-compiler-alchourron-bulygin][^the-legislative-compiler-allen-symbolic-logic]
 
@@ -168,20 +446,46 @@ Of the 65,288 records, 26,199 are classified as proved (40.13%), 7,577 as mechan
 #| fig-alt: "A horizontal stacked bar chart shows that reference findings dominate and account for most formal proofs; the logic family has no proved records in this snapshot."
 #| fig-align: center
 #| echo: false
-import matplotlib.pyplot as plt
+#| fig-dpi: 180
+
 import numpy as np
-families = ['References', 'Wording', 'Outdated', 'Logic', 'Numbering']
-total = np.array([33991, 21777, 7693, 1516, 311])
-proved = np.array([24475, 1532, 0, 0, 192])
-fig, ax = plt.subplots(figsize=(10, 4.8))
-ax.barh(families, proved, label='Lean-proved')
-ax.barh(families, total-proved, left=proved, label='Other evidence bases')
-ax.invert_yaxis()
-ax.set_xlabel('Recorded findings')
-ax.legend()
-ax.spines[['top','right']].set_visible(False)
-fig.tight_layout()
-plt.show()
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+import seaborn as sns
+from matplotlib.ticker import StrMethodFormatter, PercentFormatter, ScalarFormatter
+
+with mpl.rc_context():
+    sns.set_theme(style="whitegrid", context="notebook", font="DejaVu Sans",
+        rc={"axes.spines.top": False, "axes.spines.right": False,
+            "axes.edgecolor": "#CBD5E1", "grid.color": "#E2E8F0",
+            "grid.linewidth": 0.7, "axes.labelcolor": "#334155",
+            "xtick.color": "#475569", "ytick.color": "#475569",
+            "text.color": "#172B4D", "axes.titleweight": "bold",
+            "figure.facecolor": "white", "axes.facecolor": "white",
+            "font.size": 11, "savefig.facecolor": "white"})
+    navy, teal, amber, slate = "#254B76", "#087F8C", "#B65C20", "#64748B"
+    families = ["References", "Wording", "Outdated", "Logic", "Numbering"]
+    total = np.array([33991, 21777, 7693, 1516, 311])
+    proved = np.array([24475, 1532, 0, 0, 192])
+    y = np.arange(len(families))
+    fig, ax = plt.subplots(figsize=(12, 6.1))
+    fig.subplots_adjust(left=.16, right=.95, top=.75, bottom=.22)
+    fig.text(.06,.97,"EMPIRICAL EVIDENCE  /  FEDERAL CORPUS",color=teal,fontsize=10,weight="bold",va="top")
+    fig.text(.06,.925,"Formal proofs are concentrated in reference findings",fontsize=22,weight="bold",va="top")
+    fig.text(.06,.86,"65,288 recorded findings; 26,199 classified as Lean-proved (40.1%).",fontsize=11,color=slate,va="top")
+    ax.barh(y, proved, label="Lean-proved", color=teal, height=.60)
+    ax.barh(y, total-proved, left=proved, label="Other evidence bases", color=slate, height=.60, hatch="//", edgecolor="white", linewidth=.3)
+    for i, t in enumerate(total):
+        ax.text(t+500,i,f"{t:,}",va="center",fontsize=10)
+    ax.set(yticks=y,yticklabels=families,ylim=(4.5,-.5),xlim=(0,39000),xlabel="Recorded findings",ylabel="")
+    ax.xaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+    ax.set_title("A  /  Evidence basis by defect family",loc="left",fontsize=12,pad=12)
+    ax.legend(loc="lower right",frameon=False,fontsize=10)
+    ax.grid(axis="y",visible=False)
+    fig.text(.06,.035,"Source: Lexifina, pinned repository snapshot reviewed 8 December 2026. Other evidence bases include mechanical checks and readings.\n"
+             "Reported results, not independently reproduced. The logic family has no Lean-proved findings in this snapshot.",
+             fontsize=9,color=slate,va="bottom",linespacing=1.45)
+    plt.show()
 ```
 
 The distribution in @fig-the-legislative-compiler-defect-family-proof-coverage is more informative than a headline count of errors. It indicates that substantial structural verification has become feasible, while the legal significance of many substantive findings still depends on interpretation.
@@ -337,6 +641,274 @@ This distinction matters for evaluation design. A system that reports uncertaint
 
 For the Legislative Compiler, the lesson is not that executable models are inherently better or worse than direct legal reading. It is that semantic translation is a distinct assurance activity with its own evidence and costs. Verification can make an encoded rule's consequences more inspectable without making the encoding correct by construction. The cumulative knowledge architecture proposed in the earlier article becomes valuable only when that distinction is preserved across subsequent reuse.
 
+## The specification bottleneck: when verification becomes cheaper than determining meaning
+
+The preceding experiments reveal two fundamentally different tasks. The first is to establish a property of a formal representation; the second is to determine whether that representation and property express the knowledge that the investigator intends to examine. AI-assisted proof construction may substantially reduce the cost of the first task without producing a corresponding improvement in the second. The distinction matters for the original Knowledge Compiler thesis because a persistent formal infrastructure accumulates not only proofs but also the consequences of its modelling choices. An erroneous interpretation, once reused across many applications, may become more consequential than an erroneous answer in an isolated interaction.
+
+This problem has established foundations in requirements engineering. Jackson and Zave distinguish the requirements imposed on a system's environment from the specification of the machine that is intended to satisfy them; their method explicitly uses knowledge about the environment to derive implementable specifications.[^the-legislative-compiler-jackson-zave-1995] Zave and Jackson's later work develops the distinction between domain knowledge, requirements and specifications.[^the-legislative-compiler-zave-jackson-1997] Adapted to the present problem, let $K$ denote domain assumptions, $S$ a specification of the represented system, and $R$ an independently justified requirement. A conventional adequacy objective takes the form
+
+$$
+K\land S\models R.
+$$ {#eq-the-legislative-compiler-requirements-adequacy}
+
+The entailment says that every model satisfying both $K$ and $S$ also satisfies $R$. It is meaningful only if the assumptions and specification are jointly satisfiable and if the vocabulary relates adequately to the relevant phenomena. It does not establish that the actual environment satisfies $K$, that the implemented system satisfies $S$, or that $R$ captures the complete normative requirement. The formal result and those further claims require different evidence. The earlier separation between law, engineering and operational assurance is thus not specific to legislation; it is an instance of a more general requirements problem.
+
+### Semantic underdetermination is not computational undecidability
+
+Consider a fixed source $L$, an identified legal question $q$, and a class of independently defensible interpretations $\mathfrak I_L$. Each interpretation $I$ determines a candidate model $M_I=\mathcal F(L,I)$. For a fully specified factual case $x$, let $E(M_I,q,x)$ denote the outcome of an executable model within its declared domain. The set of candidate outcomes is
+
+$$
+\mathcal Y_L(q,x)=\{E(M_I,q,x): I\in\mathfrak I_L\}.
+$$ {#eq-the-legislative-compiler-semantic-outcomes}
+
+Suppose that two admissible models produce distinct answers. The proof checker may establish both answers relative to their respective premises; an arbitrarily large computational budget for proving the same propositions cannot select one as legally authoritative. Additional evidence or a competent determination is required. This is a problem of underdetermination by the available source and assumptions, not a demonstration of undecidability in the mathematical sense. Conversely, if all examined interpretations agree, the result establishes robustness within the represented family, not the completeness of that family or the truth of every assumption shared by its members.
+
+The distinction also applies to incomplete factual information. If a legal predicate depends on the significance of an incident, the reasonable foreseeability of harm, or the scope of a contractual duty, the underlying condition may be disputed or unevidenced. It is then misleading to assign a definite Boolean value merely because the proof language requires a value of that type. An executable model can instead be designed to return an unresolved status, a conditional result, or a set of outcomes over admissible factual completions. Such a result is useful knowledge: it identifies which unresolved premise actually matters to the determination.
+
+@fig-the-legislative-compiler-specification-branches illustrates why semantic and deductive assurance have different closure conditions. Agreement between models provides bounded robustness evidence; disagreement triggers legal or domain review. In both cases the independent assessment of the source-to-model relationship remains necessary.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-specification-branches
+%%| fig-cap: "Semantic underdetermination and deductive verification. Multiple source-linked specifications may be individually consistent yet yield different conclusions for the same facts."
+%%| fig-alt: "A legal source and factual context support two independently defensible models, each evaluated and verified against its corresponding property. The outcomes are compared; agreement supports bounded robustness, whereas disagreement requires qualified review."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    L[(Authoritative source and context)]
+    L --> I1(Construct interpretation A)
+    L --> I2(Construct interpretation B)
+    I1 --> M1[(Formal model A)]
+    I2 --> M2[(Formal model B)]
+    X[(Common factual scenario)]
+    M1 --> V1(Evaluate and verify A)
+    M2 --> V2(Evaluate and verify B)
+    X -.-> V1
+    X -.-> V2
+    V1 --> C{Outcomes agree?}
+    V2 --> C
+    C -->|Yes| R[(Bounded robustness evidence)]
+    C -->|No| Q(Qualified interpretative review)
+    Q --> D[(Reasoned disposition or unresolved alternatives)]
+    L -.->|Independent source validation| Q
+```
+
+A useful example is the distinction between the numerical upper bound of a notification deadline and the requirement to notify without undue delay, discussed later in relation to NIS2. The former can be evaluated once legally relevant timestamps have been established. The latter requires a context-sensitive assessment. A formally verified timer can therefore be a valuable component without being a complete formalisation of the duty. The remaining interpretative work has not disappeared; it has become visible at a precisely identified boundary.
+
+### Documentary, descriptive and normative specifications
+
+A further difficulty arises when the source, current practice and intended behaviour do not coincide. In this article, three different specification objects are distinguished: the documentary specification records what an authoritative text states; the descriptive specification characterises what existing institutions or implementations actually do; the normative specification identifies what they ought to do under a justified legal, technical or policy objective. These categories are an analytical distinction, not a claim that every domain has three complete and internally coherent specifications.
+
+| Specification object | Question answered | Appropriate evidence |
+|---|---|---|
+| Documentary | What is prescribed by the identified authoritative source? | Versioned texts, corrigenda, competent interpretations |
+| Descriptive | What behaviour is exhibited in the examined environment? | Observations, case records, tests, operational measurements |
+| Normative | What behaviour must or should be achieved? | Legal obligations, authorised objectives, engineering and rights constraints |
+
+: Distinct specification objects and their evidentiary foundations. Their agreement cannot be presumed. {#tbl-the-legislative-compiler-specification-objects}
+
+Confusing these objects creates distinct failure modes. An implementation may comply with its formal description while violating the underlying legal requirement. Widespread administrative practice may be descriptive evidence without establishing the legally correct interpretation. An attractive normative design may represent an improvement over existing legislation without possessing current legal authority. For the Legislative Compiler, the relevant task is to represent these relationships and their discrepancies rather than collapse them into one canonical model.
+
+The three-way relationship is shown in @fig-the-legislative-compiler-specification-triangle. Disagreement can reveal a problem in source interpretation, implementation, or the justification of the objective. Identifying which object should change requires a separate evidentiary and institutional assessment.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-specification-triangle
+%%| fig-cap: "Documentary, descriptive and normative specifications are distinct objects of assurance. Their differences are evidence for investigation, not automatic grounds for changing the authoritative source."
+%%| fig-alt: "Authoritative texts, observed behaviour and independently justified requirements support three distinct specification objects. Their comparison identifies documentary-to-practice gaps, implementation deviations from requirements and possible source-to-objective mismatches. An independent reviewer determines the appropriate correction."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    L[(Authoritative text)] --> A[(Documentary specification)]
+    O[(Observed behaviour)] --> B[(Descriptive specification)]
+    J[(Justified requirements)] --> C[(Normative specification)]
+    A --> P(Compare prescribed and observed behaviour)
+    B --> P
+    B --> Q(Assess observed behaviour against requirements)
+    C --> Q
+    A --> R(Assess source against justified objectives)
+    C --> R
+    P --> F[(Qualified discrepancy findings)]
+    Q --> F
+    R --> F
+    F --> V(Independent legal and technical assessment)
+    V --> D{Where is correction justified?}
+    D -->|Source| E[Competent rulemaking or standardisation body]
+    D -->|Implementation| I[Responsible implementing organisation]
+    D -->|Model or objective| M[Responsible specification authority]
+```
+
+### The economics of the specification bottleneck
+
+The cost argument developed later in this article should therefore distinguish specification construction, formal verification and independent validation. For a fixed assurance scope and accounting period, let $C_s$, $C_v$ and $C_a$ denote their respective, non-overlapping costs; let $C_o$ denote all other relevant lifecycle expenditure, including governance and infrastructure. The total is
+
+$$
+C_{\mathrm{total}}=C_s+C_v+C_a+C_o.
+$$
+
+If only verification becomes cheaper by a factor $k\geq1$, with the other quantities and assurance quality held constant, the fraction of total baseline expenditure saved is
+
+$$
+\frac{C_{\mathrm{total}}-C'_{\mathrm{total}}}{C_{\mathrm{total}}}
+=f_v\left(1-\frac{1}{k}\right),
+\qquad
+f_v=\frac{C_v}{C_{\mathrm{total}}}.
+$$ {#eq-the-legislative-compiler-specification-cost-bound}
+
+Even in the limiting case of zero verification expenditure, the saving cannot exceed the original verification share $f_v$ under these assumptions. This is an accounting identity, not an estimate of actual legal formalisation expenditure. AI might also reduce specification and validation costs, while new infrastructure and review requirements might increase other expenditure. The usefulness of the identity is to isolate the specific contribution of cheaper verification. @fig-the-legislative-compiler-specification-cost-sensitivity illustrates that relationship for three hypothetical cost structures.
+
+```{python}
+#| label: fig-the-legislative-compiler-specification-cost-sensitivity
+#| fig-cap: "Analytical sensitivity of lifecycle assurance expenditure to cheaper verification. For hypothetical verification cost shares of 10%, 30% and 60%, total savings approach, but cannot exceed, the corresponding baseline cost share if all other costs and quality are unchanged. No empirical cost shares are assumed."
+#| fig-alt: "Three curves show percentage savings in total baseline cost as verification becomes between one and one hundred times cheaper. Their respective limits are 10, 30 and 60 percent. A tenfold reduction yields 9, 27 and 54 percent savings."
+#| fig-align: center
+#| echo: false
+#| fig-dpi: 180
+
+import numpy as np
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+import seaborn as sns
+from matplotlib.ticker import PercentFormatter, ScalarFormatter
+
+with mpl.rc_context():
+    sns.set_theme(style="whitegrid", context="notebook", font="DejaVu Sans",
+        rc={"axes.spines.top": False, "axes.spines.right": False,
+            "axes.edgecolor": "#CBD5E1", "grid.color": "#E2E8F0",
+            "grid.linewidth": 0.7, "axes.labelcolor": "#334155",
+            "xtick.color": "#475569", "ytick.color": "#475569",
+            "text.color": "#172B4D", "axes.titleweight": "bold",
+            "figure.facecolor": "white", "axes.facecolor": "white",
+            "font.size": 11, "savefig.facecolor": "white"})
+    navy, teal, amber, slate = "#254B76", "#087F8C", "#B65C20", "#64748B"
+    k = np.geomspace(1, 100, 301)
+    shares = [(0.10, amber, "--", "o"), (0.30, navy, "-", "s"),
+              (0.60, teal, "-.", "^" )]
+    fig, ax = plt.subplots(figsize=(12, 6.1))
+    fig.subplots_adjust(left=.095, right=.78, top=.76, bottom=.22)
+    fig.text(.06, .97, "ASSURANCE ECONOMICS  /  ANALYTICAL MODEL",
+             color=teal, fontsize=10, weight="bold", va="top")
+    fig.text(.06, .925, "Cheaper verification does not remove every cost",
+             fontsize=22, weight="bold", va="top")
+    fig.text(.06, .86, "Fixed scope and quality; hypothetical baseline verification cost shares.",
+             fontsize=11, color=slate, va="top")
+    for share, color, style, marker in shares:
+        y = 100*share*(1-1/k)
+        ax.plot(k, y, color=color, linestyle=style, lw=2.5)
+        ax.axhline(100*share, color=color, lw=1, linestyle=":", alpha=.55)
+        ax.scatter(10, 90*share, color=color, marker=marker, s=65, zorder=5)
+        ax.annotate(f"{90*share:.0f}%", (10, 90*share), xytext=(7,-15),
+                    textcoords="offset points", color=color, weight="bold", fontsize=10)
+        ax.annotate(f"{share:.0%} baseline share\n{share:.0%} maximum saving",
+                    (100, 99*share), xytext=(12,0), textcoords="offset points",
+                    va="center", color=color, fontsize=10, annotation_clip=False)
+    ax.axvline(10, color=slate, lw=1.1, alpha=.7, linestyle=":")
+    ax.set_xscale("log")
+    ax.set(xticks=[1, 2, 5, 10, 20, 50, 100], xlim=(1,100), ylim=(0,66),
+           xlabel="Factor by which verification becomes cheaper (log scale)",
+           ylabel="Reduction in total baseline cost")
+    ax.xaxis.set_major_formatter(ScalarFormatter())
+    ax.yaxis.set_major_formatter(PercentFormatter(100, decimals=0))
+    ax.set_title("A  /  Savings and their asymptotic limits", loc="left", fontsize=12, pad=12)
+    ax.grid(axis="x", visible=False)
+    fig.text(.06,.035,"Method: saving = baseline verification share × (1 − 1 / reduction factor).\n"
+             "Markers show a tenfold reduction. Dotted horizontal lines are theoretical limits; no measured cost data.",
+             fontsize=9, color=slate, va="bottom", linespacing=1.45)
+    plt.show()
+```
+
+The specification bottleneck is consequently a falsifiable economic hypothesis, not a universal law. It would be supported if independently measured reductions in verification cost left source interpretation, specification design and validation as the dominant components of lifecycle expenditure. It would be weakened if AI-assisted specification and validation became comparably reliable and inexpensive. Either outcome would be consistent with the broader Knowledge Compiler architecture, provided the resulting knowledge remains source-linked, contestable and maintainable.
+
+### Incremental formalisation as an architectural response
+
+The alternative to a monolithic executable representation is not the abandonment of formal methods. It is the construction of bounded specifications with explicit interfaces, assumptions, domains and residual uncertainties. The unit of assurance can be an individual arithmetic condition, a reference graph, a regulated entitlement under declared assumptions, or an institutional invariant. Different representations can coexist, provided the conditions for combining their results remain explicit.
+
+Compositionality does not follow automatically from local correctness: the interfaces among component models must themselves be assessed. A proof about a reporting timer and a proof about a classification rule, for example, do not establish end-to-end notification compliance unless the classification's triggering event is the same event that starts the timer. The relevant interface contract must be specified and verified. This is where the proposed persistent architecture matters: it records not only validated results but also the assumptions and dependency relationships necessary to determine whether the results remain composable and reusable.
+
+In this perspective, formalisation is also a method of discovering where knowledge has not yet been specified. The difficulty of expressing a rule in a formal vocabulary can expose missing definitions, unresolved policy choices or incompatible interpretations. A useful infrastructure does not conceal that outcome. It preserves the unresolved question as an explicit research or institutional object, rather than presenting a convenient assumption as a formally established fact.
+
+## Formalising established standards: lessons from DARPA SafeDocs
+
+The problem of specification engineering has a valuable independent analogue outside law. The Portable Document Format (PDF) is governed by a mature international standard, has a substantial installed base and is processed by numerous implementations. If the existence of an authoritative technical document were sufficient to establish complete computational semantics, PDF would appear to be a favourable case. Yet the work conducted under DARPA's Safe Documents (SafeDocs) programme illustrates how the attempt to construct machine-consumable specifications can reveal previously unresolved issues in the source specification itself.
+
+The programme addresses the security of electronic data formats through more precise descriptions and safer parsing technologies. Its programme documentation identifies the difficulty of manually implementing and auditing format-validation logic, particularly for complex and evolving formats.[^the-legislative-compiler-darpa-safedocs] The relevance to the Legislative Compiler is not that a document parser and a legal reasoner perform identical tasks. It is that both depend on an explicit relationship among a human-readable source, a computational representation, an implementation and a verification objective. SafeDocs provides concrete evidence that this relationship can become an engineering feedback loop involving the organisation responsible for maintaining the original specification.
+
+### The Arlington PDF Model as a specification-derived intermediate representation
+
+The PDF Association developed the Arlington PDF Model under SafeDocs. The model derives its structured representation from ISO 32000-2:2020 and the associated resolved errata. It represents the document object model through tab-separated definitions of PDF objects and declarative predicates concerning their relationships and integrity conditions.[^the-legislative-compiler-arlington-model] Its documentation explicitly retains the source specification as necessary context; the model is not a replacement for ISO 32000-2.
+
+This distinction is more significant than the choice of serialisation format. Arlington is an intermediate representation, independent of any single PDF reader's implementation. Its machine-readable data can support inspection, model validation and the construction of checking tools. The project's grammar documentation also distinguishes the documented rules of the model from the subset enforced by particular prototype implementations.[^the-legislative-compiler-arlington-grammar] The existence of a formal data model therefore does not establish that every consuming application enforces every represented constraint.
+
+In the legislative context, an analogous representation could encode provision identities, reference types, operative versions, normative classifications and selected executable conditions. A structural model would not need to reproduce the complete behaviour of every institution to be useful. Its value would lie in making explicit which relationships have been represented, which constraints can be examined mechanically, and which questions remain outside its semantics.
+
+### When cross-reference formalisation reveals ambiguity
+
+A particularly instructive case is reported by Tullsen, Harris and Wyatt in their 2022 research on the PDF trust chain. They examine the problem of resolving references to PDF objects when files can contain incremental updates and multiple representations of cross-reference information.[^the-legislative-compiler-pdf-trust-chain] In this setting, the presence of a syntactically valid reference is insufficient to establish its meaning; the relevant document state and reference-resolution semantics must also be considered.
+
+The published PDF 2.0 errata provide concrete evidence of the resulting class of specification problem. Approved issue 149 modifies the definition of the cross-reference table: instead of characterising it simply in terms of byte positions, the corrected definition encompasses information assembled from the file's cross-reference sections and streams to locate indirect objects. Approved issue 101 clarifies that the relevant offset in the file trailer is measured from the beginning of the PDF file, rather than being an offset in a decoded stream.[^the-legislative-compiler-pdf-errata] These are changes to the definition of how represented references are to be understood, not merely changes to how the source document is displayed. The errata independently establish the corrections; this article does not attribute either individual issue to a particular SafeDocs research activity without an independently established issue-level provenance chain.
+
+The analogy with legislative references is precise at the architectural level. A provision identifier may appear stable while its legally effective target changes through repeal, recodification, substitution or an explicit continuity clause. A resolver that checks only whether the identifier exists does not necessarily establish whether it has been resolved correctly. The relevant version, type of relationship and interpretation of the transformation must be represented. PDF incremental updates and legislative amendments are not semantically interchangeable, but both demonstrate that the context in which a reference is resolved is part of the specification.
+
+### DaeDaLus: from format descriptions to executable parsers
+
+The complementary DaeDaLus research provides an example of a domain-specific language and toolchain for specifying binary data formats and generating parsers. The PLDI 2024 paper by Diatchki et al. describes functional parser combinators and primitives for non-contiguous data access, with implementations targeting C++ and Haskell. The authors report descriptions of 20 formats, including PDF and NITF, and a comparative red-team evaluation in which the PDF reference implementation developed with the PDF Association was the only examined parser in which the exercise found no defects.[^the-legislative-compiler-daedalus] The latter is a reported outcome of a bounded assessment, not proof that the implementation is defect-free under every input, environment or threat model.
+
+Arlington and DaeDaLus address different technical responsibilities. Arlington provides structured object and relationship definitions; DaeDaLus provides a language for executable parsing semantics and analysis. Their conceptual complementarity illustrates why a useful compiler architecture can require more than one representation or verification technology. It should not be inferred that the two projects necessarily implement a single end-to-end transformation or that the Arlington data alone generate the complete DaeDaLus parser.
+
+The legal analogy is the difference between representing documentary references and producing executable rules that can be evaluated against facts. A source-linked provision model can provide the substrate for multiple downstream representations, while an independently validated semantic specification determines which particular calculations, predicates or transitions may be assessed. As with the preceding Axeyum case study, the correctness of a downstream evaluator must remain distinguishable from the adequacy of the source-derived specification.
+
+### Formalisation as a feedback mechanism into standardisation
+
+DARPA's June 2023 programme report records 117 proposed clarifying changes to the PDF standard, of which 88 had been resolved and approved by ISO at the time of reporting.[^the-legislative-compiler-darpa-safedocs-results] The corresponding share is $88/117\approx75.2\%$; the remaining 29 were not reported as approved and resolved at that cutoff. This is a historical programme snapshot, not an estimate of the present number of open errata, the accuracy of Arlington, or the prevalence of defects in PDF. The report also identifies the development of the Arlington model and a corpus of PDF documents for research. These are complementary forms of knowledge infrastructure: the specification-derived representation can be examined against the authoritative text, while empirical documents support the investigation of actual format usage.
+
+The significance of these results is that formalisation can contribute to the maintenance of the original source. When an ambiguity prevents precise representation or implementation, a research team can identify the relevant clause, document the discrepancy and refer the issue to the appropriate standards process. The accepted correction can subsequently inform the computational representation and its tests. @fig-the-legislative-compiler-safedocs-feedback represents this relationship at an architectural level; it is not a claim that every SafeDocs activity followed one identical workflow.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-safedocs-feedback
+%%| fig-cap: "SafeDocs as an engineering analogue of continuous legislative integration: specification-derived models, parser research and empirical validation can identify issues for the competent standardisation process, whose approved changes inform subsequent representations."
+%%| fig-alt: "The PDF standard and resolved errata support specification-derived object models and parser specifications. Model checks and parser evaluation produce qualified findings. The responsible standards process reviews issues and approved corrections update the standard. A document corpus independently supports evaluation of observed behaviour."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    S[(PDF standard and resolved errata)]
+    S --> A(Construct object and relationship model)
+    S --> B(Construct parser specifications)
+    A --> M[(Arlington PDF Model)]
+    B --> P[(DaeDaLus specifications and parsers)]
+    M --> V(Examine represented integrity conditions)
+    P --> T(Evaluate parsing behaviour)
+    C[(Research document corpus)] -.-> T
+    V --> F[(Qualified specification or implementation findings)]
+    T --> F
+    F --> R(Review source and interpretation)
+    R --> Q{Source clarification justified?}
+    Q -->|Yes| I[Competent standards process]
+    I -->|Approved correction| S
+    Q -->|Other cause| K[Model or implementation maintenance]
+    K --> A
+    K --> B
+```
+
+The relationships among source, representation and correction can be compared explicitly with the architecture proposed for legislation, as in @tbl-the-legislative-compiler-safedocs-analogy.
+
+| Engineering assurance in SafeDocs | Corresponding legislative capability | Important limit of the analogy |
+|---|---|---|
+| Authoritative format specification and approved errata | Enacted legislation and legally effective corrections | Standards and legislation have different sources of authority |
+| Arlington object and relationship definitions | Legislative documentary and reference graph | Documentary structure does not exhaust normative meaning |
+| Domain-specific parser descriptions | Executable rule or transformation specifications | Parsing semantics do not reproduce the institutional interpretation of law |
+| Corpus-based examination and parser tests | Independent factual scenarios, source checks and regression tests | Observed behaviour is not necessarily legally correct |
+| Review of specification discrepancies | Legislative defect and interpretation assessment | A finding alone does not authorise a legal amendment |
+| Approved clarification and model update | Version-sensitive correction and revalidation | Appropriate remedy may involve a different competent institution |
+
+: Structural correspondence between the SafeDocs research programme and the proposed Legislative Compiler. The comparison concerns assurance architecture, not equivalence between file-format semantics and legal semantics. {#tbl-the-legislative-compiler-safedocs-analogy}
+
+### What the engineering precedent establishes—and what it does not
+
+SafeDocs supplies evidence of a concrete corrective loop between computational specification work and international standardisation. The Arlington model demonstrates the practical feasibility of a specification-derived, reusable representation; DaeDaLus demonstrates the feasibility of executable domain-specific descriptions and parser generation. The reported clarifications and independently accessible errata demonstrate that source specifications can themselves become objects of systematic improvement.
+
+These results do not establish that every PDF feature has acquired complete executable semantics, that current implementations agree on all behaviour, that every parser property has been formally proved, or that complete formalisation of complex systems is mathematically impossible. Nor do they provide direct measurements of legal formalisation costs. The case supports the narrower proposition that machine-consumable representations, empirical tests, independently specified properties and competent source maintenance can be combined productively without requiring a single exhaustive formalisation of the domain.
+
+This is the most important connection with the Knowledge Compiler and its legislative follow-up. The architecture should treat gaps between the source and its formal representation as first-class findings, preserving their provenance and resolution history. Some discrepancies warrant repair of the computational model; others reveal a source defect that only the competent institution can correct. Still others reflect an unresolved choice among defensible specifications. The cumulative knowledge produced through this process is therefore not merely an expanding set of proved theorems, but a maintained record of the properties, assumptions and unresolved questions through which knowledge becomes suitable for verification.
+
+
 ## From static analysis to legislative regression testing
 
 The H.R. 930 experiment extends the approach from retrospective inspection to prospective legislative analysis. The Stop the Wait Act of 2025, introduced in the House on 4 February 2025, proposes to phase out the waiting period associated with Social Security disability insurance and modify related Medicare provisions.[^the-legislative-compiler-hr930-introduced] Lexifina manually encoded the introduced bill's amendment instructions and examined the resulting legal representation.[^the-legislative-compiler-lexifina-federal-law]
@@ -402,7 +974,7 @@ Constitutional verification therefore resembles security assurance in one partic
 
 ## The changing economics of legal formalisation
 
-The economic hypothesis underlying the Legislative Compiler is not that AI makes legal expertise unnecessary. It is that the cost structure of formalisation may change when generation becomes comparatively inexpensive, proofs can be checked independently, and validated representations can be retained across successive investigations. The cost of the first representation and the incremental cost of its subsequent maintenance must be distinguished.
+The economic hypothesis underlying the Legislative Compiler is not that AI makes legal expertise unnecessary. It is that the cost structure of formalisation may change when generation becomes comparatively inexpensive, proofs can be checked independently, and validated representations can be retained across successive investigations. The cost of the first representation and the incremental cost of its subsequent maintenance must be distinguished. As @eq-the-legislative-compiler-specification-cost-bound shows, cheaper verification alone cannot remove the expenditure attributable to specification engineering and independent validation. Their changing relative costs must be measured, rather than inferred from the speed of proof generation.
 
 Let $C_0$ denote the initial investment in a persistent representation, $c_i$ the cost of conventional review of amendment $i$, and $v_i$ the complete incremental cost of its review and revalidation using the infrastructure. The undiscounted net saving across $n$ amendments is
 
@@ -512,7 +1084,7 @@ The manifest is a design illustration rather than a standard-conformant implemen
 
 ### Security, deployment, and maintenance
 
-The architecture must separate authoritative source custody, untrusted candidate generation, controlled verification, independent legal review, protected evidence preservation, and publication. Retrieved materials are data, not instructions authorising agent behaviour. Generated code should be isolated, specifications protected, accepted evidence version-bound, and findings histories auditable. Source substitution, manipulated interpretation, stale certificates, and suppression of adverse findings are threats to the integrity of the complete process, even if the theorem prover remains uncompromised.
+The architecture should preserve a specification register linking documentary claims, observed implementation behaviour, independently justified requirements and unresolved interpretations. Interface contracts should identify the assumptions under which component properties can be composed. Findings concerning the source, the computational specification and the implementing system require separate dispositions; the SafeDocs precedent illustrates why that feedback must reach the responsible source-maintenance process where warranted. The architecture must separate authoritative source custody, untrusted candidate generation, controlled verification, independent legal review, protected evidence preservation, and publication. Retrieved materials are data, not instructions authorising agent behaviour. Generated code should be isolated, specifications protected, accepted evidence version-bound, and findings histories auditable. Source substitution, manipulated interpretation, stale certificates, and suppression of adverse findings are threats to the integrity of the complete process, even if the theorem prover remains uncompromised.
 
 A federated implementation could share open identifiers, provenance conventions, and verification interfaces while preserving distributed legal authority and independent representations. Its coordination costs must be compared with the common-mode risk of a centralised platform. A minimum viable implementation would begin with a bounded source population, persistent provision identities, version-sensitive reference resolution, typed amendment operations, reproducible structural checks, and independent review. Deeper semantic and dynamic models should be introduced where their additional assurance value can be evaluated.
 
@@ -630,21 +1202,48 @@ Institutional response capacity matters equally. With a backlog $B_t$, newly val
 #| fig-alt: "Over five years, a backlog of 500 increases to 1,250 at 250 resolutions per year or declines to zero at 500 resolutions per year, with 400 new concerns each year."
 #| fig-align: center
 #| echo: false
-import matplotlib.pyplot as plt
+#| fig-dpi: 180
 
-def backlog(initial, arrivals, capacity, years):
-    result = [initial]
-    for _ in range(years):
-        result.append(max(0, result[-1]+arrivals-capacity))
-    return result
-fig, ax = plt.subplots(figsize=(10,4.8))
-ax.plot(range(6), backlog(500,400,250,5), marker='o', label='250 annual resolutions')
-ax.plot(range(6), backlog(500,400,500,5), marker='o', label='500 annual resolutions')
-ax.set(xlabel='Years', ylabel='Outstanding validated concerns', ylim=(0,1350))
-ax.legend()
-ax.spines[['top','right']].set_visible(False)
-fig.tight_layout()
-plt.show()
+import numpy as np
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+import seaborn as sns
+from matplotlib.ticker import StrMethodFormatter, PercentFormatter, ScalarFormatter
+
+with mpl.rc_context():
+    sns.set_theme(style="whitegrid", context="notebook", font="DejaVu Sans",
+        rc={"axes.spines.top": False, "axes.spines.right": False,
+            "axes.edgecolor": "#CBD5E1", "grid.color": "#E2E8F0",
+            "grid.linewidth": 0.7, "axes.labelcolor": "#334155",
+            "xtick.color": "#475569", "ytick.color": "#475569",
+            "text.color": "#172B4D", "axes.titleweight": "bold",
+            "figure.facecolor": "white", "axes.facecolor": "white",
+            "font.size": 11, "savefig.facecolor": "white"})
+    navy, teal, amber, slate = "#254B76", "#087F8C", "#B65C20", "#64748B"
+    def backlog(initial, arrivals, capacity, years):
+        result = [initial]
+        for _ in range(years):
+            result.append(max(0, result[-1]+arrivals-capacity))
+        return result
+    years = np.arange(6)
+    low = backlog(500,400,250,5)
+    high = backlog(500,400,500,5)
+    fig, ax = plt.subplots(figsize=(12, 6.1))
+    fig.subplots_adjust(left=.12,right=.80,top=.75,bottom=.22)
+    fig.text(.06,.97,"INSTITUTIONAL CAPACITY  /  ILLUSTRATIVE MODEL",color=teal,fontsize=10,weight="bold",va="top")
+    fig.text(.06,.925,"Discovery capacity must be matched by resolution",fontsize=22,weight="bold",va="top")
+    fig.text(.06,.86,"Two hypothetical institutions begin with 500 concerns and receive 400 newly validated concerns per year.",fontsize=11,color=slate,va="top")
+    ax.plot(years,low,marker="o",color=amber,lw=2.5,ls="--")
+    ax.plot(years,high,marker="s",color=teal,lw=2.5)
+    ax.annotate("1,250 outstanding\n250 resolutions/year",(5,low[-1]),xytext=(12,-3),textcoords="offset points",color=amber,va="center",annotation_clip=False)
+    ax.annotate("0 outstanding\n500 resolutions/year",(5,high[-1]),xytext=(12,5),textcoords="offset points",color=teal,va="bottom",annotation_clip=False)
+    ax.set(xticks=years,xlim=(0,5),ylim=(0,1400),xlabel="Years",ylabel="Outstanding validated concerns")
+    ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+    ax.set_title("A  /  Identical discovery, different institutional capacity",loc="left",fontsize=12,pad=12)
+    ax.grid(axis="x",visible=False)
+    fig.text(.06,.035,"Method: next backlog = max(0, previous backlog + 400 − annual resolution capacity).\n"
+             "Illustrative assumptions only; no observed institutional performance or forecast.",fontsize=9,color=slate,va="bottom",linespacing=1.45)
+    plt.show()
 ```
 
 A defensively oriented programme should preserve findings, distinguish their causes in law, representation or implementation, and translate validated root causes into regression properties. Increasing observed defects may reflect improved detection rather than deterioration of the underlying system. Similarly, a reported pass rate can rise from 80% to 100% simply by deleting 20 unresolved properties from a suite of 100. Stable coverage manifests and independently governed specifications are therefore essential.
@@ -683,20 +1282,45 @@ This is the exact form underlying the approximate rule of three.[^the-legislativ
 #| fig-alt: "A log-log curve shows the upper error bound falling as the number of independent reviews increases."
 #| fig-align: center
 #| echo: false
+#| fig-dpi: 180
+
 import numpy as np
+import matplotlib as mpl
 import matplotlib.pyplot as plt
-n = np.arange(10,10001)
-bound = 100*(-np.expm1(np.log(.05)/n))
-fig, ax = plt.subplots(figsize=(10,4.8))
-ax.loglog(n,bound)
-for target in [5,1,.1]:
-    k = int(np.ceil(np.log(.05)/np.log1p(-target/100)))
-    ax.scatter(k,100*(-np.expm1(np.log(.05)/k)))
-    ax.annotate(f'{k:,} reviews', (k,target), xytext=(8,8), textcoords='offset points')
-ax.set(xlabel='Independent reviews', ylabel='Upper error bound (%)')
-ax.grid(alpha=.2, which='both')
-fig.tight_layout()
-plt.show()
+import seaborn as sns
+from matplotlib.ticker import StrMethodFormatter, PercentFormatter, ScalarFormatter
+
+with mpl.rc_context():
+    sns.set_theme(style="whitegrid", context="notebook", font="DejaVu Sans",
+        rc={"axes.spines.top": False, "axes.spines.right": False,
+            "axes.edgecolor": "#CBD5E1", "grid.color": "#E2E8F0",
+            "grid.linewidth": 0.7, "axes.labelcolor": "#334155",
+            "xtick.color": "#475569", "ytick.color": "#475569",
+            "text.color": "#172B4D", "axes.titleweight": "bold",
+            "figure.facecolor": "white", "axes.facecolor": "white",
+            "font.size": 11, "savefig.facecolor": "white"})
+    navy, teal, amber, slate = "#254B76", "#087F8C", "#B65C20", "#64748B"
+    n = np.arange(10,10001)
+    bound = 100*(-np.expm1(np.log(.05)/n))
+    fig, ax = plt.subplots(figsize=(12,6.1))
+    fig.subplots_adjust(left=.12,right=.94,top=.75,bottom=.22)
+    fig.text(.06,.97,"INDEPENDENT VALIDATION  /  STATISTICAL MODEL",color=teal,fontsize=10,weight="bold",va="top")
+    fig.text(.06,.925,"Zero observed errors is not evidence of zero risk",fontsize=22,weight="bold",va="top")
+    fig.text(.06,.86,"Exact one-sided 95% upper error bound under independent binomial sampling.",fontsize=11,color=slate,va="top")
+    ax.loglog(n,bound,color=navy,lw=2.5)
+    for target,marker in [(5,"o"),(1,"s"),(.1,"^")]:
+        k=int(np.ceil(np.log(.05)/np.log1p(-target/100)))
+        actual=100*(-np.expm1(np.log(.05)/k))
+        ax.scatter(k,actual,color=amber,marker=marker,s=70,zorder=5)
+        ax.annotate(f"{k:,} reviews  /  {target:g}% target",(k,actual),xytext=(10,10),textcoords="offset points",color=amber,fontsize=10,weight="bold")
+    ax.set(xlim=(10,10000),ylim=(.02,40),xlabel="Independent reviews (log scale)",ylabel="Upper error bound (log scale)")
+    ax.set_xticks([10,100,1000,10000],labels=["10","100","1,000","10,000"])
+    ax.set_yticks([.03,.1,1,10],labels=["0.03%","0.1%","1%","10%"])
+    ax.set_title("A  /  Review effort required for progressively lower error bounds",loc="left",fontsize=12,pad=12)
+    ax.grid(which="major",alpha=.7)
+    fig.text(.06,.035,"Method: upper bound = 100 × (1 − 0.05^(1/n)); Hanley & Lippman-Hand (1983), zero-event interpretation.\n"
+             "Assumes independent, identically distributed observations; does not estimate Lexifina’s error rate.",fontsize=9,color=slate,va="bottom",linespacing=1.45)
+    plt.show()
 ```
 
 Mutation experiments should encompass source reconstruction, exceptions, temporal scope, amendment preconditions, specification integrity, assumptions, and evidence binding, with neutral controls and independent expected outcomes. Vacuous proofs require separate satisfiability and applicability checks: proving $\forall x,A(x)\Rightarrow R(x)$ establishes little if the represented applicability predicate is never satisfied. An existence witness does not establish complete scope. Temporal holdouts and unpublished mutations should separate genuine discovery from reproduction of known answers while permitting legitimate retrieval of authoritative legal material.
@@ -721,6 +1345,8 @@ The research hypotheses in @tbl-the-legislative-compiler-falsifiable-hypotheses 
 
 : Falsifiable research hypotheses for the Legislative Compiler. {#tbl-the-legislative-compiler-falsifiable-hypotheses}
 
+A further experiment should separately record the effort required to establish source correspondence, construct specifications, verify properties and independently validate their meaning. It should test whether independently justified alternative interpretations change represented outcomes and whether unresolved specifications are correctly identified rather than silently completed by AI. The specification-bottleneck hypothesis requires a comparison of lifecycle cost shares at equivalent assurance quality, while the SafeDocs comparison motivates explicit measurement of validated findings that feed back into source maintenance. Neither the SafeDocs programme nor its parser experiments have been independently reproduced for this article.
+
 The central scientific question is not whether every area of law can become completely executable or decidable. It is where persistent formalisation provides sufficiently reliable, economically sustainable, and institutionally appropriate assurance beyond existing methods.
 
 ## Conclusion: from readable law to continuously assured legislation
@@ -728,6 +1354,8 @@ The central scientific question is not whether every area of law can become comp
 The significance of Lexifina's investigations is clearest when the scope of their evidence is specified precisely. They do not establish that the United States federal legal corpus contains 65,288 formal contradictions. They demonstrate an emerging capacity to represent extensive legal material computationally, establish selected structural properties, examine proposed legislative transformations, and investigate model-relative institutional invariants. The distinction between the 26,199 proved records and the reading-based logical findings is fundamental, as is the difference between constitutional reachability and political probability.
 
 The federal, prospective-amendment and constitutional experiments extend the Knowledge Compiler from knowledge representation to knowledge-transformation assurance. The independent Axeyum case illustrates how source-linked executable semantics and checked solver evidence can support a different, complementary depth of assurance. The longitudinal study of legislation as a network supplies a structural foundation for maintaining these artifacts across changes. Together, these research directions support a legal-domain extension of the original cross-disciplinary Knowledge Compiler thesis, rather than a claim that any single implementation already provides the entire architecture. A maintained architecture can preserve not only an individual finding but the source, dependencies, evidence, corrective intervention, and regression property that prevents recurrence. Its cumulative value may ultimately exceed that of the isolated results it produces, provided independent validation and continuing maintenance are economically sustainable.
+
+The SafeDocs case supplies an independent engineering precedent for the corrective loop: formalisation can uncover deficiencies in the specification from which it is derived. The requirements-engineering analysis explains why cheaper proofs cannot by themselves resolve semantic underdetermination. What accumulates in a mature knowledge infrastructure is therefore not only verified propositions but also independently justified specifications, explicit unresolved questions, and records of their institutional resolution. This strengthens the original Knowledge Compiler thesis without assuming that every domain possesses one exhaustive and uniquely determined formal representation.
 
 The European Union offers a particularly compelling setting for this research, because its multilingual, multi-level legislative system already possesses significant documentary infrastructure and because the Commission has identified the management of regulatory complexity as an institutional objective. Regulatory engineering extends the same architecture into the systems governed by law, linking applicable obligations to technical properties and operational evidence. Neither development eliminates the need for empirical validation or competent institutional judgment.
 
@@ -827,4 +1455,23 @@ Printing made legislation more readily reproducible. Digital repositories made i
 [^the-legislative-compiler-axeyum-equivalence]: Axeyum. (2026). **Implementation equivalence: Generated SMT-LIB obligation.** *Source repository, revision 5a9a70189*. [Formal query](https://raw.githubusercontent.com/mjbommar/axeyum/5a9a70189/docs/rules-as-code/examples/cfaa-1030-v0/smt2/implementation-equivalence-unsat.smt2). The query was inspected; its reported UNSAT certificate was not independently rechecked.
 [^the-legislative-compiler-bommarito-formalisation-pilot]: Bommarito, M. (2026, December 7). **What it would mean to compile the law.** *michaelbommarito.com*. [Report of the author's automated-formalisation experiments](https://michaelbommarito.com/blog/compiling-the-law/#where-automating-level-3-breaks-down). The unit-error example and Title 3 pilot are author-reported and not independently replicated.
 [^the-legislative-compiler-usc8331]: Office of the Law Revision Counsel. (n.d.). **5 USC §8331: Definitions.** *United States Code*. [Official text](https://uscode.house.gov/us/usc/t5/s8331/). See paragraph (1)(E); the example isolates a monetary and temporal condition and does not determine retirement eligibility.
+[^the-legislative-compiler-jackson-zave-1995]: Jackson, M., & Zave, P. (1995). **Deriving specifications from requirements: An example.** *Proceedings of the 17th International Conference on Software Engineering*. [DOI](https://doi.org/10.1145/225014.225016). The requirements-to-specification relationship is adapted here to legislative assurance; the legal application is not a claim of the original paper.
+[^the-legislative-compiler-zave-jackson-1997]: Zave, P., & Jackson, M. (1997). **Four dark corners of requirements engineering.** *ACM Transactions on Software Engineering and Methodology, 6*(1), 1–30. [Author's publication record](https://pamelazave.com/fre.html); [Paper](https://www.pamelazave.com/4dc.pdf).
+[^the-legislative-compiler-darpa-safedocs]: Defense Advanced Research Projects Agency. (n.d.). **Safe Documents (SafeDocs).** [Official research programme](https://www.darpa.mil/research/programs/safe-documents). Programme documentation describes the objectives of safe parsing and machine-consumable format descriptions.
+[^the-legislative-compiler-arlington-model]: PDF Association. (n.d.). **Arlington PDF Model.** [Official project documentation](https://pdfa.org/resource/arlington-pdf-model/); [Source repository](https://github.com/pdf-association/arlington-pdf-model). The model derives from ISO 32000-2:2020 and resolved errata; it does not replace the source standard.
+[^the-legislative-compiler-arlington-grammar]: PDF Association. (n.d.). **Arlington PDF Model grammar validation rules.** [Technical specification](https://github.com/pdf-association/arlington-pdf-model/blob/master/INTERNAL_GRAMMAR.md). The documentation distinguishes specified constraints from checks implemented in individual proof-of-concept tools.
+[^the-legislative-compiler-pdf-trust-chain]: Tullsen, M., Harris, W., & Wyatt, P. (2022). **Research report: Strengthening weak links in the PDF trust chain.** *IEEE Security and Privacy Workshops (SPW)*. [DOI](https://doi.org/10.1109/SPW54247.2022.9833889); [Workshop paper listing and abstract](https://langsec.org/spw22/papers.html). The publisher's full text could not be retrieved during this extension; the discussion is limited to the accessible research abstract and independently examined errata.
+[^the-legislative-compiler-pdf-errata]: PDF Association. (n.d.). **Errata for ISO 32000-2:2020 (PDF 2.0).** [Terms and definitions, approved issue 149](https://pdf-issues.pdfa.org/32000-2-2020/clause03.html); [Syntax, approved issue 101](https://pdf-issues.pdfa.org/32000-2-2020/clause07.html). Accessed December 9, 2026. The cited issue numbers identify the specific approved changes; their individual attribution to SafeDocs is not asserted.
+[^the-legislative-compiler-daedalus]: Diatchki, I. S., Dodds, M., Goldstein, H., Harris, B., Holland, D. A., Razet, B., Schlesinger, C., & Winwood, S. (2024). **Daedalus: Safer document parsing.** *Proceedings of the ACM on Programming Languages, 8*(PLDI), Article 180. [DOI](https://doi.org/10.1145/3656410); [Authors' abstract and publication record](https://mikedodds.org/publications/); [Source repository](https://github.com/GaloisInc/daedalus). The numerical claims are the authors' reported results; the full publisher text and evaluation have not independently been reproduced.
+[^the-legislative-compiler-darpa-safedocs-results]: Defense Advanced Research Projects Agency. (2023, June). **Safe Documents (SafeDocs) tools and methodologies help reduce vulnerabilities in file formats.** [Official programme results](https://www.darpa.mil/news/2023/safedocs). The 117 submitted changes and 88 approved resolutions refer to this reporting date; the percentage is calculated from these figures.
+
+[^the-legislative-compiler-godel-formal-incompleteness]: Gödel, K. (1931). **Über formal unentscheidbare Sätze der Principia Mathematica und verwandter Systeme I.** *Monatshefte für Mathematik und Physik, 38*, 173–198. [DOI](https://doi.org/10.1007/BF01700692). Gödel's original paper establishes fundamental limitations on completeness and internal consistency proofs in sufficiently expressive formal systems. The modern formulation of the first incompleteness theorem also incorporates Rosser's subsequent strengthening.
+
+[^the-legislative-compiler-rosser-incompleteness]: Rosser, J. B. (1936). **Extensions of some theorems of Gödel and Church.** *The Journal of Symbolic Logic, 1*(3), 87–91. [DOI](https://doi.org/10.2307/2269028). Rosser strengthens the first incompleteness result by establishing the existence of undecidable propositions under ordinary consistency assumptions in the relevant class of formal systems.
+
+[^the-legislative-compiler-concept-legal-order]: Alchourrón, C. E., & Bulygin, E. (1976). **Sobre el concepto de orden jurídico.** *Crítica: Revista Hispanoamericana de Filosofía*. [DOI](https://doi.org/10.22201/iifs.18704905e.1976.186). [English edition](https://academic.oup.com/book/3771/chapter-abstract/145208971). The authors examine the distinction between normative systems and legal orders, including problems of logical indeterminacy, normative gaps, and contradictions.
+
+[^the-legislative-compiler-prakken-sartor-defeasible-priorities]: Prakken, H., & Sartor, G. (1997). **Argument-based extended logic programming with defeasible priorities.** *Journal of Applied Non-Classical Logics, 7*(1–2), 25–75. [DOI](https://doi.org/10.1080/11663081.1997.10510900). The paper develops formal mechanisms for defeasible argumentation motivated by legal reasoning, including the assessment of conflicting arguments through priorities among rules.
+
+[^the-legislative-compiler-hart-legal-indeterminacy]: Hart, H. L. A. (1958). **Positivism and the separation of law and morals.** *Harvard Law Review, 71*(4), 593–629. [DOI](https://doi.org/10.2307/1338225). See particularly the discussion beginning on page 607 concerning the relatively settled meaning of general legal expressions and their uncertain application in borderline cases.
 
