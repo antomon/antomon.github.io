@@ -305,7 +305,7 @@ Legislative formalisation should therefore not be evaluated according to its abi
 
 This is the fundamental boundary of the Legislative Compiler. Its objective is not the construction of a perfect legal system, but the development of a legal knowledge infrastructure capable of distinguishing what can be proved, what remains uncertain, what must be interpreted, and what must legitimately be decided.
 
-## The intellectual foundations of computational lawA
+## The intellectual foundations of computational law
 
 The formal representation of law predates both generative AI and contemporary proof assistants. Deontic logic provides a vocabulary for reasoning about obligations, prohibitions, and permissions; Hohfeld's analysis of legal relations distinguishes claims, privileges, powers, and immunities, exposing relationships that cannot adequately be represented as undifferentiated duties.[^the-legislative-compiler-von-wright-deontic-logic][^the-legislative-compiler-hohfeld] Alchourrón and Bulygin studied normative systems in terms of cases, normative solutions, consistency, and completeness. Layman Allen investigated the application of symbolic logic to legislative drafting and the ambiguities produced by natural-language connectives.[^the-legislative-compiler-alchourron-bulygin][^the-legislative-compiler-allen-symbolic-logic]
 
@@ -614,6 +614,400 @@ The generated implementation-equivalence query uses quantifier-free linear integ
 There is a further distinction between formal equivalence and validation through test cases. The project's comparison of 221,184 assignments across three computational readings provides evidence concerning a finite test population, whereas the solver obligation addresses the specified symbolic domain. Agreement among implementations is stronger when the implementations and reference judgments are independently constructed. It is also important to compare the set of applicable clauses, not merely the resulting maximum: an incorrectly activated clause may be hidden by another applicable clause that yields the same or a larger maximum. It remains susceptible to common interpretative assumptions. A common error in the understanding of a statutory exception could survive both exhaustive evaluation within an incomplete model and formal equivalence checking.
 
 The most useful contribution of this experiment is not a claim that the CFAA has become fully executable. It is the demonstration of a bounded workflow in which source-linked predicates serve both as executable rules and as inputs to formal verification, while the domain exclusions and modelling decisions remain identifiable. This is an important practical instance of the architecture proposed in the original Knowledge Compiler article.
+
+## From formal legislation to verified administrative outcomes: the taxation case
+
+The preceding investigations have examined legislative formalisation principally as a means of establishing properties of legal documents, normative relationships, and institutional systems. A complementary research direction concerns the application of formalised legislation to individual factual circumstances.
+
+Taxation provides a particularly suitable environment in which to investigate this capability. Although tax law contains interpretative ambiguities, exceptions, jurisdictional differences, and provisions requiring professional judgment, substantial portions of its administrative implementation consist of explicitly specified computational operations. Tax forms establish relationships among income, deductions, eligibility conditions, credits, withholding amounts, statutory thresholds, and resulting liabilities. These relationships frequently constitute interconnected computational structures whose execution must preserve the applicable rules.
+
+On 10 December 2026, Pramaana Labs presented the results of an investigation into the preparation of tax returns using artificial intelligence, executable statutory representations, and mechanically checked Lean 4 proofs.[^the-legislative-compiler-pramaana-tax-verification] The significance of this development lies not simply in the reported accuracy of the resulting tax calculations, but in the architecture through which those calculations are produced.
+
+Rather than requiring a language model to reconstruct and apply the relevant rules independently for every taxpayer, the architecture separates the interpretation of unstructured factual material from the execution of previously formalised normative relationships. This separation provides a concrete illustration of the Knowledge Compiler thesis.
+
+### Taxation as a computational domain
+
+The application of tax legislation can be understood as a transformation of factual information into legally relevant administrative outcomes. Let $\mathcal{L}_{t,j}$ denote the applicable tax legislation, regulations, and administrative instructions for tax year $t$ and jurisdiction $j$. Let $\mathcal{M}_{t,j}$ denote a computational representation of the selected rules.
+
+For an adequately specified factual input vector $x$, a tax computation can be represented as:
+
+$$
+y = F_{\mathcal{M}_{t,j}}(x)
+$$ {#eq-the-legislative-compiler-tax-computation}
+
+where $y$ denotes the resulting collection of tax-form values and other represented administrative consequences.
+
+The expression does not imply that every tax question admits a deterministic solution. Its applicability depends on the completeness of the factual inputs and the adequacy of the represented rules. Nevertheless, where those conditions are satisfied, repeated computation need not depend on the probabilistic reconstruction of legal reasoning by a language model.
+
+Individual tax-form cells can instead be expressed through functions of previously established values:
+
+$$
+c_i = f_i(x,c_{p_1},\ldots,c_{p_k})
+$$
+
+where $c_i$ denotes a particular cell and $c_{p_1},\ldots,c_{p_k}$ denote its computational dependencies. The resulting structure resembles the dependency architecture of a spreadsheet or a software application. Its legal significance, however, derives from the statutes, regulations, interpretations, and administrative instructions underlying the computational functions. This distinction is essential: a computationally correct spreadsheet is not necessarily a legally correct tax return. The challenge is to establish and maintain the correspondence between its computational relationships and the applicable legal requirements.
+
+### The limitations of direct language-model reasoning
+
+In July 2025, Bock et al. introduced TaxCalcBench, a benchmark designed to evaluate the ability of language models to calculate personal income tax returns from supplied taxpayer information.[^the-legislative-compiler-taxcalcbench-paper] The original investigation identified recurring difficulties involving arithmetic, tax-table selection, and eligibility determinations. The benchmark was subsequently extended to cover more complex tax circumstances, realistic PDF inputs, and state as well as federal returns. Its second edition, released in June 2026, concerns the 2025 tax year.[^the-legislative-compiler-taxcalcbench-repository]
+
+The difficulties identified by TaxCalcBench are consistent with the distinction between probabilistic reasoning and deterministic computation developed throughout this article. A language model may correctly interpret an individual rule while producing an incorrect numerical consequence. It may also calculate an intermediate value correctly and subsequently fail to propagate that value through the appropriate dependencies. These errors become particularly consequential when the output of one calculation contributes to several downstream determinations.
+
+To illustrate the mechanism, consider an idealised calculation chain consisting of $n$ necessary operations, each independently correct with probability $p$. Under these simplifying assumptions, the probability that every operation is correct is:
+
+$$
+P_{\mathrm{chain}}=p^n
+$$ {#eq-the-legislative-compiler-tax-error-propagation}
+
+Even a hypothetical per-operation accuracy of 99% would yield a probability of approximately 36.6% that all 100 operations are correct. Actual language-model errors are not necessarily independent, nor does every intermediate error necessarily alter the final result. The equation is therefore an illustrative reliability model rather than an empirical estimate of tax-return accuracy. Its purpose is to explain why individually reliable operations may nevertheless produce unreliable results when composed into extended reasoning chains.
+
+Replacing probabilistic arithmetic and rule application with validated deterministic computations changes the nature of this problem. It does not eliminate semantic or factual errors. Instead, it reduces one class of execution uncertainty while making the remaining sources of error more identifiable.
+
+### The Pramaana architecture
+
+Pramaana reports formalising 97 federal and state tax forms associated with 3,775 statutory sections, covering approximately 300 pages of forms and 11,000 pages of legal material. These figures describe the reported scope of the project. They do not establish that every associated statutory provision has acquired complete executable semantics.
+
+The architecture combines three principal components:
+
+1. Panini, an AI model used to extract and classify factual information from taxpayer documentation.
+2. A formal representation of applicable tax rules and administrative computations, implemented through the Pramaana formalisation environment and its Prameya abstraction language.
+3. A proof-producing computational process in which Lean checks deductive relationships supporting the resulting tax-form values.
+
+The company also reports that tax specialists reviewed the formalised rules, using human-readable representations and edge-case examination to assess their legal correspondence. This human validation remains indispensable because the correctness of the encoded rules cannot be established merely through successful Lean proof checking.
+
+The architectural separation is illustrated in @fig-the-legislative-compiler-pramaana-tax-architecture.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-pramaana-tax-architecture
+%%| fig-cap: "Architectural separation between legal formalisation, factual extraction, deterministic computation and deductive assurance. The diagram is an analytical reconstruction of the reported Pramaana approach, not a complete specification of its proprietary implementation."
+%%| fig-alt: "Authoritative tax sources are formalised and semantically reviewed to create a versioned computational model. Taxpayer documents are independently processed into typed factual inputs. The model and inputs support tax calculations and deductive proofs, while unresolved facts and interpretations require additional review."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    subgraph KNOWLEDGE["Reusable legal knowledge"]
+        L[(Tax legislation and official instructions)]
+        F(Construct formal tax rules)
+        S(Review semantic correspondence)
+        M[(Versioned executable tax model)]
+
+        L --> F
+        F --> S
+        S --> M
+    end
+
+    subgraph FACTS["Individual factual circumstances"]
+        D[(Taxpayer documents)]
+        A(AI-assisted information extraction)
+        X[(Typed factual inputs)]
+        H(Resolve missing or disputed facts)
+
+        D --> A
+        A --> X
+        A --> H
+        H --> X
+    end
+
+    M --> C(Compute applicable tax-form values)
+    X --> C
+
+    C --> Y[(Computed return)]
+    C --> P(Construct deductive evidence)
+
+    M -.-> P
+    X -.-> P
+
+    P --> V(Check formal proofs in Lean)
+
+    V --> E[(Model-relative assurance evidence)]
+    Y --> R(Review return and supporting evidence)
+    E --> R
+
+    R --> Q{Material uncertainty unresolved?}
+    Q -->|Yes| H
+    Q -->|No| O[(Return ready for authorised review or filing)]
+```
+
+The architecture is significant because it separates processes possessing different reliability characteristics. AI-assisted extraction remains probabilistic. Legal semantic validation remains dependent on the adequacy of the interpretation and review process. Computation can be deterministic, while deductive verification can establish specified relationships relative to the encoded premises. These mechanisms should not be evaluated through a single undifferentiated accuracy metric.
+
+### A concrete example: proving a value in Form 1040
+
+Pramaana's public repository contains a particularly instructive worked example concerning synthetic household `ty25-us-005` from TaxCalcBench.[^the-legislative-compiler-pramaana-proof-example] The published artifact examines the calculation of USD 1,980 in federal Form 1040, line 25c, through intermediate computations associated with Form 8959, which concerns Additional Medicare Tax.
+
+The relevant computational relationships can be independently examined against the Internal Revenue Service's official 2025 forms and instructions.[^the-legislative-compiler-irs-form-8959][^the-legislative-compiler-irs-form-1040-instructions] Form 8959 establishes a withholding reconciliation in which regular Medicare withholding is calculated at 1.45% of the relevant Medicare wages. The positive difference between recorded withholding and the calculated regular amount contributes to Additional Medicare Tax withholding.
+
+For the synthetic household examined by Pramaana, the reported inputs are:
+
+- Medicare wages of USD 420,000;
+- recorded Medicare withholding of USD 8,070;
+- zero additional withholding from the other sources relevant to the examined result.
+
+The regular withholding calculation is therefore:
+
+$$
+420{,}000 \times 0.0145 = 6{,}090
+$$
+
+The additional withholding on Medicare wages is:
+
+$$
+\max(8{,}070-6{,}090,0)=1{,}980
+$$
+
+Subject to the remaining zero-value assumptions, the resulting amount is propagated to line 24 of Form 8959 and subsequently contributes USD 1,980 to Form 1040, line 25c. The value represents withholding rather than the household's total Additional Medicare Tax liability. The sequence is illustrated in @fig-the-legislative-compiler-tax-proof-chain.
+
+```{mermaid}
+%%| label: fig-the-legislative-compiler-tax-proof-chain
+%%| fig-cap: "Source-linked computational dependencies in the published Pramaana example for Form 1040 line 25c. The arithmetic and relevant form relationships have been checked against the official IRS 2025 Form 8959; the underlying taxpayer inputs and complete Lean record have not been independently validated."
+%%| fig-alt: "Medicare wages of 420,000 dollars and recorded withholding of 8,070 dollars enter separate computational branches. Multiplication by 1.45 percent produces regular withholding of 6,090 dollars. Subtraction produces additional withholding of 1,980 dollars, which flows through Form 8959 to Form 1040."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    A[(Medicare wages<br/>USD 420,000)]
+    B[(Recorded withholding<br/>USD 8,070)]
+    C[(Regular rate<br/>1.45 percent)]
+
+    A --> D(Calculate regular withholding)
+    C -.-> D
+
+    D --> E[(Form 8959 line 21<br/>USD 6,090)]
+    B --> F(Subtract regular withholding<br/>minimum zero)
+    E --> F
+
+    F --> G[(Form 8959 line 22<br/>USD 1,980)]
+
+    H[(Other applicable Medicare withholding<br/>USD 0)]
+    G --> I(Add withholding components)
+    H --> I
+
+    I --> J[(Form 8959 line 24<br/>USD 1,980)]
+
+    K[(Other relevant federal withholding<br/>USD 0)]
+    J --> M(Aggregate applicable withholding)
+    K --> M
+
+    M --> N[(Form 1040 line 25c<br/>USD 1,980)]
+
+    S[(IRS 2025 forms and instructions)]
+    S -.-> D
+    S -.-> F
+    S -.-> I
+    S -.-> M
+```
+
+The significance of this example is not the difficulty of the arithmetic. A conventional spreadsheet could calculate the same result. The additional capability concerns the representation of intermediate results as deductive claims whose dependencies can be inspected and checked.
+
+Pramaana publishes excerpts from the actual Lean theorem statements and proof terms used to establish the intermediate results. In the example concerning line 22, the theorem derives the value of 198,000 cents from the encoded subtraction rule and the previously established withholding amounts. This is substantively different from verifying the documentary integrity of a reference to Form 8959.
+
+The theorem concerns a numerical consequence of an encoded administrative rule. The transition from documentary representation to formal semantics has therefore occurred for the examined computation.
+
+### What the published proofs establish
+
+The worked example reports the following results from the company's internal proof-checking process.
+
+| Artifact or validation operation | Reported result |
+|---|---:|
+| Intermediate step theorems | 1,824 |
+| Tax-form line theorems | 57 |
+| Total theorem declarations | 1,881 |
+| Imported encoding modules rechecked | 39 |
+| Imported Prameya modules rechecked | 60 |
+| Non-standard axioms or `sorry` dependencies reported | 0 |
+
+: Author-reported proof-checking results for the synthetic household `ty25-us-005`. These measurements concern one published example and have not been independently reproduced. {#tbl-the-legislative-compiler-pramaana-proof-audit}
+
+The public technical documentation is unusually useful because it explicitly identifies the boundaries of its own evidence. The complete signed record, the underlying rule encoding, and the proof-generation engine are not publicly distributed in the examined repository. The published material permits inspection of selected theorem statements, proof terms, and reported checking outputs, but does not permit independent local reconstruction of the entire experiment.
+
+The distinction is important. Rechecking a module using Lean's kernel in a separate process is a useful computational integrity measure. It is not equivalent to independent scientific replication by an external investigator. More fundamentally, the theorems remain conditional on the encoded rules and supplied factual premises. If a taxpayer document is incorrectly interpreted, the proof may faithfully derive a result from an incorrect input. If an exemption is incorrectly formalised, the resulting calculation may remain mathematically valid while being legally defective.
+
+The published example itself acknowledges an error in the treatment of Railroad Retirement Tax Act compensation when determining filing applicability. The error does not affect the examined household because that household has no such compensation, but it illustrates why successful verification of one return does not establish universal correctness of the underlying tax model. The result therefore provides a particularly concrete demonstration of the adequacy gap discussed earlier in this article.
+
+### Benchmark results and their evidentiary limits
+
+Pramaana evaluated its system on the 50 synthetic households included in the selected TaxCalcBench v2 baseline. On its corrected version of the benchmark, the company reports 100% strict return accuracy, compared with 60% for the strongest standalone language model evaluated under the reported conditions.
+
+It also reports identifying discrepancies involving 40 of 820 evaluated cells. The corresponding discrepancy share is approximately 4.88%. Of those 40 cells, 13 relate to previously recognised benchmark issues and 27 are attributed to additional findings. These results should not be interpreted as a general 100% accuracy guarantee for automated tax preparation.
+
+The evaluation concerns a bounded public benchmark, selected tax rules, a particular tax year, and a reference dataset partly corrected by the evaluated system's developers. The public evaluation client identifies TaxCalcBench commit `c18e71ca1` as its baseline and distinguishes two experimental modes.[^the-legislative-compiler-pramaana-evaluation-repository]
+
+In replay mode, the server uses previously recorded factual extractions, thereby examining the repeatability of downstream computation. In fresh mode, the AI component interprets the documents again, permitting variation in the extracted inputs. The client also reports scores against both the modified and original answer keys. This distinction should be retained in any independent evaluation because the two modes measure different capabilities.
+
+Furthermore, the publicly accessible benchmark provides limited protection against training-data contamination or prior exposure. Its use cannot establish performance on genuinely unseen taxpayer circumstances without additional experimental controls. The reported benchmark performance must be interpreted together with the modifications made to its reference answers. As @fig-the-legislative-compiler-pramaana-tax-benchmark shows, the 40-percentage-point improvement in strict return accuracy is measured against a corrected answer key, while 40 of the original 820 evaluated cells were identified by Pramaana as erroneous or underdetermined. The resulting evidence is promising, but its strength depends on independent validation of those corrections and on performance beyond the public benchmark.[^the-legislative-compiler-pramaana-tax-verification][^the-legislative-compiler-pramaana-evaluation-repository]
+
+```{python}
+#| label: fig-the-legislative-compiler-pramaana-tax-benchmark
+#| fig-cap: "Reported strict return accuracy on corrected TaxCalcBench v2 and the composition of the 40 flagged reference cells. Source: Pramaana Labs, 10 December 2026. Developer-reported results, not independently replicated."
+#| fig-alt: "Panel A compares 100 percent strict return accuracy for Pramaana with 60 percent for the strongest evaluated standalone language model. Panel B shows 40 of 820 reference cells flagged by Pramaana, comprising 13 previously known and 27 newly reported issues."
+#| fig-align: center
+#| echo: false
+#| warning: false
+#| fig-dpi: 180
+import numpy as np
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+import seaborn as sns
+from matplotlib_inline.backend_inline import set_matplotlib_formats
+
+with mpl.rc_context():
+    set_matplotlib_formats('svg')
+    sns.set_theme(style='whitegrid', context='notebook',
+                  font='DejaVu Sans', rc={
+        'figure.facecolor': 'white', 'axes.facecolor': 'white',
+        'text.color': '#172B4D', 'axes.labelcolor': '#334155',
+        'xtick.color': '#475569', 'ytick.color': '#475569',
+        'axes.edgecolor': '#CBD5E1', 'grid.color': '#E2E8F0',
+        'grid.linewidth': 0.7, 'axes.spines.top': False,
+        'axes.spines.right': False, 'font.size': 11,
+        'svg.fonttype': 'path', 'savefig.facecolor': 'white'
+    })
+    navy, teal, amber, slate = '#254B76', '#087F8C', '#B65C20', '#64748B'
+    ink, pale = '#172B4D', '#E2E8F0'
+    scores = np.array([100, 60])
+    households = 50
+    total, known, new = 820, 13, 27
+    flagged = known + new
+    gain = scores[0] - scores[1]
+
+    fig = plt.figure(figsize=(12, 6.6))
+    gs = fig.add_gridspec(1, 2, width_ratios=[1, 1.05],
+                          left=.065, right=.95, top=.70, bottom=.22,
+                          wspace=.32)
+    ax, bx = fig.add_subplot(gs[0]), fig.add_subplot(gs[1])
+    fig.text(.065, .96, 'PROOF-CARRYING TAX COMPUTATION',
+             color=teal, fontsize=10, weight='bold', va='top')
+    fig.text(.065, .913, 'Benchmark accuracy depends on the reference key',
+             color=ink, fontsize=22, weight='bold', va='top')
+    fig.text(.065, .845, 'TaxCalcBench v2 | 2025 tax year | 50 synthetic households | December 2026',
+             color=slate, fontsize=11, va='top')
+
+    # A: reported strict return accuracy, common denominator.
+    ax.set_title('A  /  Strict return accuracy', loc='left',
+                 fontsize=13, weight='bold', pad=16)
+    y = [1, 0]
+    ax.barh(y, scores, color=[teal, navy], height=.34, zorder=3)
+    for yi, score, label in zip(y, scores, ['Pramaana', 'Standalone LLM*']):
+        ax.text(0, yi+.24, label, fontsize=11, weight='medium', va='bottom')
+        ax.text(score-3, yi, f'{score}%  ({int(households*score/100)}/{households})',
+                ha='right', va='center', color='white', fontsize=11, weight='bold')
+    ax.set(xlim=(0, 100), ylim=(-.55, 1.65), yticks=[],
+           xticks=[0, 25, 50, 75, 100], xlabel='Returns matching corrected key (%)')
+    ax.grid(axis='y', visible=False)
+    ax.set_axisbelow(True)
+    ax.spines['left'].set_visible(False)
+    ax.text(0, -.38, f'+{gain} percentage points',
+            fontsize=13, color=teal, weight='bold', va='center',
+            bbox={'facecolor': 'white', 'edgecolor': 'none', 'pad': 2})
+
+    # B: proportion of all cells, followed by a magnified composition.
+    bx.set_title('B  /  Reference-answer discrepancies', loc='left',
+                 fontsize=13, weight='bold', pad=16)
+    bx.set(xlim=(0, 100), ylim=(0, 1))
+    bx.axis('off')
+    share = 100*flagged/total
+    bx.text(0, .93, f'{flagged} / {total} cells flagged  ({share:.2f}%)',
+            fontsize=12, weight='bold', va='top')
+    bx.barh(.70, 100-share, height=.12, color=pale)
+    bx.barh(.70, share, left=100-share, height=.12, color=amber)
+    bx.text(0, .60, f'{total-flagged} not flagged', fontsize=10, color=slate, va='top')
+    bx.text(100, .60, f'{flagged} flagged', fontsize=10, color=amber, ha='right', va='top')
+    bx.text(0, .41, 'Composition of flagged cells (magnified)', fontsize=11,
+            weight='medium', va='bottom')
+    known_pct = 100*known/flagged
+    bx.barh(.28, known_pct, height=.16, color=slate)
+    bx.barh(.28, 100-known_pct, left=known_pct, height=.16, color=amber)
+    bx.text(known_pct/2, .28, str(known), color='white', ha='center', va='center',
+            fontsize=12, weight='bold')
+    bx.text((100+known_pct)/2, .28, str(new), color='white', ha='center', va='center',
+            fontsize=12, weight='bold')
+    bx.text(0, .15, 'Previously known', fontsize=10, color=slate, va='top')
+    bx.text(100, .15, 'Newly reported', fontsize=10, color=amber, ha='right', va='top')
+
+    fig.text(.065, .09,
+             '* Strongest evaluated standalone model, Claude Fable 5.2; web search disabled. Both scores use the developer-corrected key.\n'
+             'Source: Pramaana Labs (10 Dec 2026), TaxCalcBench v2. Corrections and accuracy are developer-reported;\n'
+             'not independently replicated. Unflagged cells are not necessarily independently validated.',
+             fontsize=9, color=slate, va='top', linespacing=1.5)
+    plt.show()
+```
+
+### When formal computation exposes errors in its own benchmark
+
+The identification of reference-answer deficiencies provides a particularly interesting connection with the Knowledge Compiler thesis. A computational model does not necessarily have to accept an existing benchmark as an unquestionable source of truth. Where a result disagrees with a reference answer, several explanations remain possible: the model may be incorrect, the factual extraction may be inadequate, the expected answer may be defective, or the available information may be insufficient to establish a determinate result.
+
+Pramaana reports examples of these problems concerning state taxation. One example concerns the New York college tuition credit. The official 2025 instructions for Form IT-272 require examination of itemised tuition bills and explicitly reject the use of federal Form 1098-T as the basis for determining qualifying New York tuition expenses.[^the-legislative-compiler-new-york-it272]
+
+A benchmark task supplying only that federal form, without the other required information, may therefore be insufficient to determine the appropriate credit. This is not primarily an arithmetic problem. It concerns the evidentiary adequacy of the factual inputs. A correctly designed computational system should distinguish an amount that can be calculated from one that cannot presently be justified.
+
+Another documented example concerns a Virginia age-deduction worksheet. The benchmark originally divided an odd dollar amount of USD 7,551 between two spouses using values of USD 3,775 and USD 3,776. The reported applicable instructions instead require both halves of USD 3,775.50 to be rounded upwards, producing USD 3,776 for each spouse. TaxCalcBench's maintainers subsequently accepted the correction and reported confirmation from the Virginia tax authorities.[^the-legislative-compiler-taxcalcbench-virginia-correction]
+
+This provides a documented instance of corrective feedback into the reference dataset. It does not independently validate all 40 corrections proposed by Pramaana. The broader architectural implication is that the verification process should be capable of questioning not only the generated computational result but also the evidence against which that result is evaluated. Knowledge compilation becomes a bidirectional process of construction, verification, discrepancy investigation, and correction.
+
+### Law&Order: automated formalisation and localised semantic repair
+
+A complementary scientific investigation was published on 2 October 2026 by Han, Takashima, Wei, Li, and Genesereth under the title *Law and Order: Tax Law Autoformalization*.[^the-legislative-compiler-law-and-order] The preprint examines the automated construction of executable symbolic programs representing tax forms and filing instructions. Its methodology distinguishes structural correspondence, concerning the alignment between legal and computational objects, from denotational correspondence, concerning whether the computational objects implement the prescribed operations. This distinction closely corresponds to the semantic and adequacy gaps developed earlier in this article.
+
+The Law&Order framework combines language-model synthesis, symbolic execution, comparison with independently constructed return outputs, localisation of computational discrepancies, and iterative program repair. Its researchers report perfect return-level and cell-level accuracy on 51 held-out TaxCalcBench cases in their best configuration. The test cases are described as independent of the OpenTaxSolver examples used during program repair. However, other evaluated model configurations exhibit substantially lower performance. The strongest result should therefore be understood as a property of the particular evaluated synthesis and repair workflow rather than a universal property of AI-generated legal formalisation. A particularly revealing supplementary experiment concerns the comparison of 50 generated cell implementations with corresponding reference implementations.
+
+The researchers report establishing formal equivalence for 43 of the examined cells and identifying counterexamples for the remaining seven. Manual assessment attributed six discrepancies to errors in the generated implementations and one to an error in the reference implementation. The experiment thus demonstrates a more discriminating use of formal methods than merely requiring generated code to compile.
+
+It examines whether independently specified computational implementations produce equivalent behaviour, while allowing a discovered discrepancy to initiate reconsideration of either implementation. Nevertheless, equivalence between two programs does not establish that both faithfully represent the law. Their shared semantic assumptions may remain defective.
+
+The paper also reports approximately 73% branch coverage on its Tax Year 2025 test set, notwithstanding perfect reported return accuracy in its strongest configuration. This distinction is central to the scientific interpretation of the results. Perfect agreement over a finite evaluation population does not establish correctness for all admissible inputs or all execution paths.
+
+The Pramaana application and the Law&Order research should therefore be understood as related but distinct experiments. The former emphasises proof-producing tax-return computation. The latter investigates automated construction, comparison, and repair of executable legal representations. Together, they provide evidence for two complementary capabilities required by a mature Legislative Compiler.
+
+### From proof-carrying software to proof-carrying administrative outcomes
+
+Conventional tax preparation software already implements deterministic rule application. The use of formal methods should therefore not be presented as the invention of computational taxation. The additional capability concerns the production of independently assessable evidence accompanying the computational outcome. A candidate proof-carrying administrative record could contain:
+
+| Record component | Assurance purpose |
+|---|---|
+| Applicable legal baseline | Identify the relevant statutory and administrative rules |
+| Formal model version | Preserve the executable representation actually used |
+| Factual input record | Identify the values and classifications supporting the determination |
+| Source-document provenance | Permit independent assessment of factual correspondence |
+| Computational dependency trace | Explain how intermediate results contribute to the outcome |
+| Proof artifacts | Establish specified deductive relationships |
+| Interpretation record | Preserve material assumptions and unresolved legal questions |
+| Institutional status | Distinguish a computed result from an authorised determination |
+
+: Proposed architecture for a proof-carrying administrative outcome. The complete availability of these components is an architectural objective rather than a demonstrated property of every examined system. {#tbl-the-legislative-compiler-proof-carrying-administration}
+
+Such a record would extend the concept of proof-carrying computation into the domain of administrative assurance. Its principal value would not necessarily consist in eliminating professional or institutional review. Rather, it could change the object of that review. Instead of reconstructing every intermediate calculation, a reviewer could examine the factual premises, applicability conditions, semantic assumptions, and proof dependencies associated with the result. The underlying computational operations would become reusable, while the review process could concentrate more directly on the remaining sources of uncertainty.
+
+### The economics of reusable legal semantics
+
+Pramaana reports a mean processing time of 72.48 seconds and an estimated inference cost of USD 0.06 per evaluated return. The company compares these figures with the corresponding performance of its selected standalone language-model baseline, reporting a cost advantage of approximately seventeen times and a processing-time advantage of approximately 2.6 times. These figures should not be confused with the complete cost of constructing, validating, operating, and maintaining the formal tax infrastructure. In particular, the repository identifies the fresh-read cost as an estimate based on token consumption and public pricing for a comparable model. Nevertheless, the reported architecture illustrates an important economic mechanism.
+
+The cost of constructing a validated rule can be incurred once and subsequently distributed across many individual applications, provided that its legal and computational applicability is maintained. For $N$ administrative determinations, an illustrative average-cost model is:
+
+$$
+\overline{C}(N)=
+\frac{C_F+C_V+C_M}{N}+c_E+c_C+c_A
+$$ {#eq-the-legislative-compiler-tax-average-cost}
+
+where:
+
+- $C_F$ is the fixed formalisation expenditure;
+- $C_V$ is the initial semantic and technical validation expenditure;
+- $C_M$ is shared maintenance expenditure over the assessment horizon;
+- $c_E$ is the per-case factual extraction cost;
+- $c_C$ is the per-case computation and proof-generation cost;
+- $c_A$ is the per-case assessment and administrative review cost.
+
+The model assumes a common assessment horizon and sufficiently comparable cases. Its implication is that the economic value of a formal legal representation can depend strongly on the frequency with which validated knowledge is reused. Taxation is particularly promising in this respect because many administrative determinations apply substantially overlapping computational structures to different factual circumstances. However, frequent legislative amendments, complex exceptions, jurisdictional differences, and changing administrative guidance can increase maintenance expenditure and reduce the expected advantage. The resulting economic hypothesis must therefore be evaluated using longitudinal lifecycle measurements rather than inference costs alone.
+
+### Why taxation does not establish the general decidability of law
+
+Taxation illustrates the value of identifying bounded domains in which substantial portions of legal application admit explicit computational semantics. It does not establish that the same formalisation depth can be achieved uniformly across the entire legal order. Tax law itself contains questions concerning residence, beneficial ownership, economic substance, business purpose, legal characterisation, and other matters whose resolution may depend on contested facts or contextual interpretation.
+
+The reliable computation of a specified deduction must consequently remain distinguishable from the legal determination that a taxpayer qualifies for that deduction. The distinction can be expressed through two separate assurance claims:
+
+1. A particular numerical consequence follows from a formal rule and supplied factual premises.
+2. Those premises and rules adequately represent the taxpayer's legally relevant circumstances.
+
+The first may be established deductively. The second may require documentary evidence, professional assessment, legal interpretation, and institutional judgment.
+
+The Pramaana case is significant precisely because it demonstrates a meaningful application without requiring the elimination of this distinction. The appropriate interpretation is not that artificial intelligence has formalised tax law in its entirety, but that selected tax computations can be transformed into reusable executable knowledge accompanied by model-relative deductive evidence. This is the transition that the Legislative Compiler seeks to investigate more broadly: from verifiable legislative representations to verifiable applications of represented law, while preserving the explicit boundary between computational correctness and legal authority.
 
 ## When executable legal models are wrong: evidence from AI-assisted formalisation
 
@@ -1474,4 +1868,24 @@ Printing made legislation more readily reproducible. Digital repositories made i
 [^the-legislative-compiler-prakken-sartor-defeasible-priorities]: Prakken, H., & Sartor, G. (1997). **Argument-based extended logic programming with defeasible priorities.** *Journal of Applied Non-Classical Logics, 7*(1–2), 25–75. [DOI](https://doi.org/10.1080/11663081.1997.10510900). The paper develops formal mechanisms for defeasible argumentation motivated by legal reasoning, including the assessment of conflicting arguments through priorities among rules.
 
 [^the-legislative-compiler-hart-legal-indeterminacy]: Hart, H. L. A. (1958). **Positivism and the separation of law and morals.** *Harvard Law Review, 71*(4), 593–629. [DOI](https://doi.org/10.2307/1338225). See particularly the discussion beginning on page 607 concerning the relatively settled meaning of general legal expressions and their uncertain application in borderline cases.
+
+[^the-legislative-compiler-pramaana-tax-verification]: Pramaana Labs. (2026, December 10). **AI can now do your taxes with readable Lean proofs.** *Pramaana Labs*. [Original technical report](https://pramaanalabs.ai/blog/ai-can-now-do-your-taxes-with-readable-lean-proofs). The reported formalisation scope, benchmark performance and processing economics are developer-reported results rather than independently reproduced measurements.
+
+[^the-legislative-compiler-taxcalcbench-paper]: Bock, M. R., Molisee, K., Ozer, Z., & Shah, S. (2025). **TaxCalcBench: Evaluating frontier models on the tax calculation task.** *arXiv*, 2507.16126. [DOI](https://doi.org/10.48550/arXiv.2507.16126).
+
+[^the-legislative-compiler-taxcalcbench-repository]: Column Tax. (2026). **TaxCalcBench.** *GitHub*. [Benchmark repository](https://github.com/column-tax/tax-calc-bench). The second edition concerns tax year 2025 and was released in June 2026. The repository and evaluation population have evolved since the original 2025 publication.
+
+[^the-legislative-compiler-pramaana-proof-example]: Pramaana Labs. (2026). **One line of a tax return, proved: Form 1040 line 25c = $1,980.** *GitHub*. [Primary computational artifact](https://github.com/pramaana-labs/pramaana-tcb-1040/blob/main/proof/ty25-us-005-line-25c.md). The artifact publishes selected proof statements, proof terms and checking outputs. The complete signed record, encoding and engine are not publicly available for independent local reconstruction.
+
+[^the-legislative-compiler-irs-form-8959]: Internal Revenue Service. (2025). **Form 8959: Additional Medicare Tax.** *United States Department of the Treasury*. [Official 2025 form](https://www.irs.gov/pub/irs-prior/f8959--2025.pdf). [Official instructions](https://www.irs.gov/instructions/i8959). See particularly Part V, concerning withholding reconciliation.
+
+[^the-legislative-compiler-irs-form-1040-instructions]: Internal Revenue Service. (2025). **Instructions for Form 1040 and 1040-SR.** *United States Department of the Treasury*. [Official instructions](https://www.irs.gov/instructions/i1040gi). See the instructions concerning line 25c and the transfer of Additional Medicare Tax withholding from Form 8959.
+
+[^the-legislative-compiler-pramaana-evaluation-repository]: Pramaana Labs. (2026). **pramaana-tcb-1040: Reproduce Pramaana's results on TaxCalcBench.** *GitHub*. [Evaluation repository](https://github.com/pramaana-labs/pramaana-tcb-1040). The client relies on server-side computation and distinguishes fresh factual extraction from replay. The documented reproduction environment is therefore not a self-contained implementation of the formal tax engine.
+
+[^the-legislative-compiler-new-york-it272]: New York State Department of Taxation and Finance. (2025). **Instructions for Form IT-272: Claim for college tuition credit or itemized deduction.** [Official instructions](https://www.tax.ny.gov/forms/current-forms/it/it272i.htm). The instructions distinguish qualifying New York tuition expenses from the amounts reported on federal Form 1098-T.
+
+[^the-legislative-compiler-taxcalcbench-virginia-correction]: Column Tax & Pramaana Labs contributors. (2026, October–December). **Age Deduction Worksheet line 15 split rounds one half down.** *TaxCalcBench repository, issue 162*. [Primary issue and resolution](https://github.com/column-tax/tax-calc-bench/issues/162). The issue was closed as completed on 3 December 2026 following the maintainers' acceptance of the correction.
+
+[^the-legislative-compiler-law-and-order]: Han, S. S., Takashima, Y., Wei, A., Li, Z., & Genesereth, M. (2026). **Law and Order: Tax law autoformalization.** *arXiv*, 2610.02792. [DOI](https://doi.org/10.48550/arXiv.2610.02792). [Full-text preprint](https://arxiv.org/html/2610.02792v1). See particularly Sections 4.3–4.4 and 5.3 concerning experimental accuracy, semantic equivalence, counterexamples and branch coverage. The publication is a preprint.
 
