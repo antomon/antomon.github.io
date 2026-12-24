@@ -1,0 +1,458 @@
+---
+title: "The Emergence of Provable Cybersecurity"
+subtitle: "From OpenSSL and AI-assisted formal verification to renewable digital trust"
+description: "What does it mean to verify OpenSSL? This article examines what machine-checked proofs establish, how they apply to deployed software, and how organizations can renew trust when the assumptions behind those proofs change."
+abstract: |
+  Axiom Math reports a machine-checked functional equivalence result between a scoped WebAssembly build of the OpenSSL TLS 1.3 client and an executable Lean specification. This article places that result alongside work on Signal, Project Everest, Fiat Cryptography, Formosa Crypto and seL4. It compares what these projects verify and identifies the additional evidence needed to apply their results to deployed systems.
+
+  The analysis distinguishes four questions. Is the proof valid under its stated premises? Does the specification express the intended security requirement? Does the evidence apply to the release actually deployed? Do its assumptions still hold in the operating environment? These distinctions clarify where AI-assisted proof construction can reduce engineering effort and where independent review, testing and operational assessment remain necessary.
+
+  The article proposes a lifecycle in which maintainers publish formal evidence tied to specific artifacts, consumers assess it against their own requirements, and operators reassess affected claims when software, environments or assumptions change. Four appendices develop the proposal through an illustrative Lean update-authorization model, a formal assurance manifest, a continuous verification and release policy, and an executed synthetic recovery experiment. The experiment demonstrates how the operational basis for trusting a system can change even when its mathematical proof remains valid.
+author: "Antonio Montano"
+date: "2026-12-24"
+date-modified: "2026-12-24"
+categories: [cybersecurity, machine learning, report, 🇬🇧]
+audiences: analyst, practitioner, subject-matter expert
+difficulty: intermediate
+series: "The architecture of provable systems"
+image: "tessellation-reborn-from-pixel-fragments.png"
+---
+
+## What does it mean to verify OpenSSL?
+
+In December 2026, Axiom Math reported a functional-equivalence proof about a WebAssembly build of the OpenSSL TLS 1.3 client. The target matters. A theorem about compiled code connects an abstract specification to a concrete executable representation. Its implications for an application still depend on the artifact that application actually runs, the properties established by the theorem and the assumptions governing both.[^the-emergence-of-provable-cybersecurity-axiom-report]
+
+This article follows three earlier investigations. *The Knowledge Compiler* asked how requirements and scientific knowledge become precise enough for machine verification. *The End of Cryptographic Certainty* distinguished mathematical validity from the continuing adequacy of computational assumptions. *Preparing for Cryptographic Failure* examined how systems can preserve or reconstruct trust when those assumptions change. The OpenSSL project brings the three questions together within a real software supply chain. What has been formalized? What has been demonstrated about executable software? How can downstream users maintain the basis for relying on those results?[^the-emergence-of-provable-cybersecurity-knowledge-compiler][^the-emergence-of-provable-cybersecurity-cryptographic-certainty][^the-emergence-of-provable-cybersecurity-preparing-for-failure]
+
+### The theorem and its scope
+
+Axiom describes a Lean model of WebAssembly execution and a separately written executable specification of the OpenSSL client. The reported equivalence concerns output bytes on termination in a modeled interaction with an untrusted server. The specification incorporates choices left open by the protocol and models documented implementation-specific behavior. Consequently, equivalence to the Lean reference and exact conformance to a protocol standard are distinct claims.[^the-emergence-of-provable-cybersecurity-axiom-report]
+
+@tbl-the-emergence-of-provable-cybersecurity-openssl-coverage-profile records the configuration needed to interpret the result.
+
+::: {.table-responsive}
+
+| Dimension | Scope reported by Axiom |
+|---|---|
+| Program | OpenSSL 4.1.0 TLS 1.3 client in the documented configuration |
+| Executable target | A selected WebAssembly build of the C code |
+| Interface | One client connection, with memory BIOs and seven modeled API operations |
+| Result | Matching output bytes under the stated execution and termination conditions |
+| Runtime restrictions | Build disables multithreading and architecture-specific assembly. The report states bounds and assumptions about inputs, certificates and allocation |
+| Beyond the result | Native builds, server behavior, direct socket integration, guaranteed termination and timing or microarchitectural leakage require separate evidence |
+
+: Scope of the reported OpenSSL equivalence claim. {#tbl-the-emergence-of-provable-cybersecurity-openssl-coverage-profile}
+
+:::
+
+The report also describes a separate Lean security result for RSA-PSS under stated assumptions. That theorem addresses a cryptographic property. The equivalence argument addresses observable implementation behavior. They belong to different layers of the assurance case. The public Lean repository includes the client specification, the RSA-PSS development and an HTTPS example whose sockets and host I/O the README identifies as unverified. The project site, announcement, technical report and repository therefore serve different evidential purposes. The case study below interprets published claims and artifacts. It does not report an independent replay of the full WebAssembly proof.[^the-emergence-of-provable-cybersecurity-axiom-project][^the-emergence-of-provable-cybersecurity-axiom-repository][^the-emergence-of-provable-cybersecurity-openssl-foundation]
+
+### Four questions behind a verification claim
+
+A proof checker can establish that a conclusion follows from its formal premises. A systems engineer must additionally identify the conditions under which that conclusion bears on the deployed system. The associated questions are distinct.
+
+1. **Deductive validity.** Does the proof type-check against the designated statement and permitted logical dependencies?
+2. **Specification adequacy.** Does the statement capture the requirement, including its inputs, exceptions, failure cases and adversarial model?
+3. **Artifact correspondence.** Which implementation, compiler target, binary or configuration does the evidence identify?
+4. **Lifecycle applicability.** Do the premises continue to hold for the executing artifact and its operating environment?
+
+A failure at the last boundary can leave the original theorem intact. For example, a theorem about the correctness of a release authorization rule remains valid if a supplier later replaces the source of the signer-authorization input. Continued reliance then requires evidence about the new source. @fig-the-emergence-of-provable-cybersecurity-assurance-boundary shows how deductive and deployment evidence converge.
+
+```{mermaid}
+%%| label: fig-the-emergence-of-provable-cybersecurity-assurance-boundary
+%%| fig-cap: "Formal and operational evidence jointly support a scoped assurance claim."
+%%| fig-alt: "The formal specification and implementation model feed proof checking. Artifact identity and deployment observations feed applicability assessment. Both paths converge on a scoped claim."
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TB
+    M1_SPEC[("Approved specification and assumptions")] --> M1_CHECK("Check proof against model")
+    M1_CHECK --> M1_PROOF["Accepted deductive evidence"]
+    M1_ARTIFACT["Identified release and environment"] --> M1_TEST("Check correspondence and applicability")
+    M1_TEST --> M1_OBS["Deployment evidence"]
+    M1_PROOF --> M1_REVIEW{"Is reliance justified?"}
+    M1_OBS --> M1_REVIEW
+    M1_REVIEW -->|"Evidence sufficient"| M1_ACCEPT["Scoped authorization"]
+    M1_REVIEW -->|"Evidence incomplete or adverse"| M1_GAP["Reassess, restrict or remediate"]
+    M1_GAP -.->|"Revised obligations"| M1_SPEC
+    classDef evidence fill:#E8F4F4,stroke:#087F8C,color:#172B4D
+    classDef open fill:#FFF3E8,stroke:#B65C20,color:#172B4D
+    class M1_SPEC,M1_PROOF,M1_OBS evidence
+    class M1_GAP open
+```
+
+## The formal-verification ecosystem
+
+### From protocol models to executable artifacts
+
+Formal cryptography developed along several related lines. Symbolic protocol models ask which observations and actions are possible when cryptographic operations behave as idealized constructors. Computational proofs express guarantees for precisely defined experiments under stated assumptions. Implementation verification asks whether code satisfies a specification under a semantics for that code. Verified compilation or binary-level reasoning extends parts of this argument across the translation from source to executable. These lines of work solve different problems and admit different kinds of evidence.
+
+Tools such as ProVerif and Tamarin belong primarily to the symbolic tradition. They let analysts express secrecy, authentication and other trace properties against a specified adversarial model. Even when a property has been established in that model, correspondence between the model and an implementation remains a distinct obligation. Code-level developments such as the OpenSSL HMAC result and the recent binary-level case studies supply evidence at that additional boundary.[^the-emergence-of-provable-cybersecurity-symbolic]
+
+@fig-the-emergence-of-provable-cybersecurity-history places Axiom and AlphaProof Code in that longer trajectory. The plotted dates date selected publications and announcements. They should be read as milestones, with no numerical ranking of assurance.
+
+![Selected milestones in symbolic protocol analysis, computational security, implementation verification and AI-assisted proof construction, 1983–2026.](crypto_timeline_preview.png){#fig-the-emergence-of-provable-cybersecurity-history fig-alt="Timeline of selected protocol-analysis, computational-security, implementation-verification and AI-assisted verification publications and announcements."}
+
+An earlier OpenSSL result illustrates the continuity. Beringer and colleagues used Coq to connect a particular HMAC implementation to its functional specification and to connect that specification to a cryptographic security argument. The 2026 work moves the target to a scoped client artifact in a different verification environment. The two results are compatible examples of how implementation and mathematical security claims can be joined while preserving their separate premises.[^the-emergence-of-provable-cybersecurity-hmac]
+
+### Different routes to high assurance
+
+@tbl-the-emergence-of-provable-cybersecurity-project-comparison summarizes how this family of work distributes verification across different objects.
+
+::: {.table-responsive}
+
+| Initiative | Object and method | Boundary to retain |
+|---|---|---|
+| Project Everest, HACL* and EverCrypt | Proof-oriented development of cryptographic and networking components in F*, with low-level code generation and verified assembly where documented | Guarantees depend on each component, backend and configuration. The Everest retrospective identifies incomplete handshake work in miTLS-fstar |
+| Fiat Cryptography | Verified synthesis of efficient arithmetic from high-level specifications | Arithmetic correctness and code generation cover defined representations. Backend guarantees differ |
+| Formosa Crypto and Libjade | Low-level Jasmin implementations and EasyCrypt arguments, including work on post-quantum primitives | Each claimed property belongs to a particular implementation, model and proof |
+| seL4 | Refinement and security arguments for a microkernel, including binary verification for supported builds | Hardware, initialization and other configuration-specific assumptions remain relevant |
+| AlphaProof Code and Signal | Human-guided Lean formalization and proofs about selected AArch64 code from libsignal | One-to-one protocol sessions and specified execution and adversarial models |
+| Axiom Math and OpenSSL | Equivalence of a scoped Wasm client to a Lean reference, plus distinct cryptographic proofs | Fixed client configuration, modeled I/O and a designated build |
+
+: Comparison by proof target and boundary. Projects operate at different levels and cannot be ranked by a single coverage percentage. {#tbl-the-emergence-of-provable-cybersecurity-project-comparison}
+
+:::
+
+The Everest retrospective documents the proof engineering that predated contemporary AI agents. Its metrics include source volume, emitted code and verification-build activity, measured in different units. @fig-the-emergence-of-provable-cybersecurity-everest records their scale. Reusable specifications, proof-oriented languages, solver integration and maintained builds were already central to the economics of verification.[^the-emergence-of-provable-cybersecurity-everest]
+
+![Reported scale of selected Project Everest code and verification artifacts.](everest_preview.png){#fig-the-emergence-of-provable-cybersecurity-everest fig-alt="Two panels show reported HACL star source and emitted code line counts and Everest verification build counts in distinct units."}
+
+Fiat Cryptography relocates part of the task from reviewing handwritten arithmetic to proving properties of a generator. The benefit is reuse across selected operations and targets. Downstream consumers must still inspect the last verified representation. @fig-the-emergence-of-provable-cybersecurity-fiat distinguishes a documented proof about an abstract syntax tree from build status and generated-code tests. Formosa federates complementary tools, including EasyCrypt and Jasmin, so verification can address selected computational properties and low-level implementation behavior within an explicitly stated scope.[^the-emergence-of-provable-cybersecurity-fiat][^the-emergence-of-provable-cybersecurity-formosa]
+
+![Fiat Cryptography backend status as reported in the earlier research snapshot.](fiat_backend_preview.png){#fig-the-emergence-of-provable-cybersecurity-fiat fig-alt="Backend matrix separates reported CI build and generated-code test status from a documented Bedrock2 abstract syntax tree proof."}
+
+The same distinction is pertinent to post-quantum migration. FIPS 203 specifies ML-KEM, while FIPS 204 and FIPS 205 specify signature schemes. An implementation's conformance to a standard, its runtime safety, its leakage behavior and its valid deployment are separate assurance obligations. @fig-the-emergence-of-provable-cybersecurity-pq reports function-level status from a libcrux snapshot. The groups have different denominators, and the correctness column includes several types of properties. The resulting shares describe documented proof status for listed functions.[^the-emergence-of-provable-cybersecurity-nist-pq][^the-emergence-of-provable-cybersecurity-libcrux]
+
+![Reported verification status across implementation groups in the libcrux ML-KEM inventory.](pq_preview.png){#fig-the-emergence-of-provable-cybersecurity-pq fig-alt="The snapshot distinguishes runtime-safety and correctness counts in generic, portable, AVX2 and NEON implementation groups, each with its own denominator."}
+
+## What AI changes in the production of proofs
+
+### Signal and the separation between generation and acceptance
+
+Google DeepMind's AlphaProof Code project reports proofs concerning selected one-to-one Signal protocol sessions implemented in libsignal. The development relates designated AArch64 binaries to formal specifications and studies both symbolic and computational properties. It also exposes a division of labor. Humans govern the specification and model, agents propose proofs, and independently controlled tooling checks the evidence against designated statements and permitted dependencies. Scope includes the modeled command-line interface and the assumptions stated in the technical report.[^the-emergence-of-provable-cybersecurity-signal]
+
+An assurance argument should investigate whether its specification distinguishes the behavior that engineers care about. The AlphaProof Code report's mutation study illustrates that question. In its curated corpus of 46 natural mutants, the authors separately report direct symbolic refutations and cases classified through computational-only triage. The subset of 23 reachable, non-timing cases has a different denominator. The 21 identified by at least one specification include 12 natural mutants with direct kernel-checked symbolic refutations. Those counts characterize the reported experiment and its inclusion criteria. @fig-the-emergence-of-provable-cybersecurity-signal-mutations preserves the distinctions.[^the-emergence-of-provable-cybersecurity-signal]
+
+![The AlphaProof Code report separates kernel-checked symbolic refutations, computational-only triage and cases beyond specified boundaries.](signal_mutation_preview.png){#fig-the-emergence-of-provable-cybersecurity-signal-mutations fig-alt="A 46-variant corpus and a 23-variant reachable non-timing subset are shown with distinct denominators and separate categories for symbolic refutations and computational-only triage."}
+
+### Proof review is a security function
+
+An agent can search for invariants, decompose obligations, propose annotations and adapt proofs after a change. These capabilities can reduce a specific engineering cost. Their value depends on how much specification review, proof checking and maintenance the generated work still requires. A lower cost per proof does not show a lower cost per accepted assurance obligation unless the evidence, scope and release requirements are comparable.
+
+This matters when metrics become objectives. Liu and colleagues' OPAL preprint reports an ablation with 30 proof-optimization attempts per condition. With no semantic-preservation contract, 13 of 27 locally accepted episodes failed the complete contract. With an advisory contract, 2 of 27 failed it. The enforced condition accepted 26 of 30 episodes and had zero such discrepancies by construction. The experiment concerns a particular optimization harness and should be interpreted within that scope.[^the-emergence-of-provable-cybersecurity-opal]
+
+A robust acceptance process maintains specification identity outside the proof generator's authority. Identity includes the designated statement, relevant definitions and the formal environment. Independent checking confirms that the proof addresses that statement and uses permitted axioms. Separate gates then connect the result to the artifact and the operational requirement. Lean's documentation distinguishes routine proof checking from the stronger controls appropriate when proofs and metaprograms come from untrusted contributors.[^the-emergence-of-provable-cybersecurity-lean-validation]
+
+## From a proof to maintained evidence
+
+### Representing the assurance chain
+
+An assurance case maps requirements to claims, reasoning and evidence. A proof can discharge a defined obligation within that case. Its operational weight depends on the surrounding argument, including whether the formal claim addresses the intended requirement and identifies the released implementation. Structured assurance cases and software provenance offer complementary representations for those relationships.[^the-emergence-of-provable-cybersecurity-assurance-cases][^the-emergence-of-provable-cybersecurity-sacm]
+
+The producer–consumer division has a precedent in proof-carrying code. Necula's formulation puts the safety policy under the consumer's control and asks the producer to supply a proof the consumer can check. The lifecycle proposed here extends that division to specification identity, changing releases and conditions that are assessed outside the logic, including deployment correspondence and operational authorization.[^the-emergence-of-provable-cybersecurity-pcc]
+
+The proposed **assurance dependency graph** connects an obligation to its approved formal statement, proof, authorized assumptions, implementation identity, runtime conditions and decision. The graph records dependencies between evidence and justification. A change to a premise marks downstream claims for reassessment. Whether a decision can stand depends on the logic of the assurance case and the presence of sufficient alternative evidence.
+
+The article proposes two mechanisms for maintaining this graph across organizations. A **Formal Assurance Bill of Materials (FABOM)** is a manifest for transporting scoped claims and evidence references. **ProvSecOps** is the proposed workflow for governing changes, replaying proofs, checking artifact correspondence and reviewing deployment applicability. The terms describe architectural proposals. Existing supply-chain formats already support parts of this work, including SBOMs and CBOMs, structured attestations, provenance and assurance arguments.[^the-emergence-of-provable-cybersecurity-supply-chain]
+
+### Artifact identity and authorization
+
+Provenance can show how a particular artifact was produced when its evidence is authenticated and accepted. Artifact correspondence requires a further argument linking that artifact to the representation covered by the theorem. A source digest and a binary digest identify two objects. The link between them requires build evidence, verified translation or another justified correspondence mechanism appropriate to the claim.
+
+The consumer's independent decision can be expressed as a necessary condition for a policy that requires formal evidence. Let $a$ be a release artifact, $e$ its operating environment and $t$ the time of approval. Let $F(a)$ mean that approved formal evidence has been checked and bound to the artifact, $O(a,e,t)$ mean that operational applicability is supported, and $R(a,e,t)$ mean that remaining authorization requirements have been met. Writing $\operatorname{Auth}$ for ordinary authorization, the policy requires
+
+$$
+\operatorname{Auth}(a,e,t) \Rightarrow F(a)\land O(a,e,t)\land R(a,e,t).
+$$ {#eq-the-emergence-of-provable-cybersecurity-final-authorization}
+
+For a supported WebAssembly client, the evidence can contribute to $F(a)$ within the theorem's scope. A different native build requires its own relationship to that theorem or an alternative line of evidence. A formally checked firmware policy similarly contributes one claim to the assurance case for a physical device. These examples explain why supplier declarations and procurement clauses should name the property, target and configuration directly.
+
+## Industrial adoption, economics and conformity
+
+### Evidence can travel across a supply chain
+
+Formal assurance is most economically plausible when a costly verification effort can support many downstream consumers. Foundational libraries, protocol parsers, update mechanisms, authorization engines and operating-system isolation are candidates because their guarantees can protect many dependent functions. Reuse depends on evidence representing the same version, configuration, semantics and interfaces. A shared formal model can also create a common-mode dependency if many consumers rely on a single unchecked interpretation.
+
+An evidence-aware procurement requirement can therefore specify the security property, the artifact and the conditions under which the evidence will be evaluated. For critical firmware, a supplier might deliver an approved update-policy statement, checkable evidence for the decision function, binary correspondence and a description of how version state is protected. The acquirer still evaluates key management, commissioning, recovery and device behavior. The same allocation of responsibilities is useful for buyers who lack the resources to run a proof assistant on every release.
+
+Operational technology makes the distinction concrete. A battery storage operator may want to establish that a dispatch request accepted by its plant controller stays within the equipment limits represented by the controller state. A theorem about command validation can establish that property in a sequential model. Operational reliance also requires evidence that state measurements are timely and valid, limits and sign conventions match the equipment, command arbitration is correct, and independent protections remain effective. Hardware-in-the-loop, factory and site acceptance tests address parts of this latter question. A proof is incorporated into the change-control decision alongside those forms of evidence.
+
+### Regulatory significance
+
+For EU products with digital elements, the Cyber Resilience Act establishes product cybersecurity and vulnerability-handling obligations under its scope. NIS2 concerns cybersecurity risk management and incident reporting for entities within its scope, including supply-chain considerations. The EUCC defines an evaluation and certification scheme based on Common Criteria for relevant ICT products and protection profiles. A scoped formal argument may contribute technical evidence within an applicable process. The act of proving one theorem does not determine conformity, entity compliance or certification scope. Those determinations depend on the governing instrument, required procedures and overall evidence.[^the-emergence-of-provable-cybersecurity-cra][^the-emergence-of-provable-cybersecurity-nis2][^the-emergence-of-provable-cybersecurity-eucc]
+
+There is a corresponding economic question. What does it cost to maintain a consequential obligation across releases? Report specification and review effort, proof construction and checking resources, rework after a change, and the cost of independently establishing artifact and deployment correspondence. An efficiency comparison between human-led and AI-assisted workflows should hold the accepted obligation and evidence standard fixed. If a smaller number of critical obligations can be maintained consistently, that may contribute more to a product's assurance than a much larger body of proofs that cannot be linked to its releases.
+
+## Adversarial challenges, fundamental limits and measurement
+
+### Protecting the assurance process
+
+Once evidence affects release or procurement decisions, its production and evaluation become security-relevant processes. A correct proof can concern a weak specification, an unreachable precondition or the wrong artifact. Dependencies can change the meaning of an approved statement even when its visible name remains constant. A build may also accept admitted statements or rely on extra trusted execution. These risks motivate an explicit axiom policy, a protected specification baseline, isolation of untrusted proof-generation tooling and independent verification of artifact binding.[^the-emergence-of-provable-cybersecurity-lean-validation]
+
+Bajpai and Rheinbach's QED_LEAF preprint makes the release decision itself an object of formal reasoning. Its case study concerns rechecking a Lean *formalization* of the Riemann Hypothesis. The authors verify properties of a decision policy and report evaluation on a bounded case set. Its stricter profile may reject a logically valid proof that uses compiled code outside the approved profile. That distinction illustrates the difference between mathematical validity and an institutional acceptance decision.[^the-emergence-of-provable-cybersecurity-qed-leaf]
+
+Diverse checkers can reduce certain shared implementation risks if their independence is examined. The same deficient specification remains deficient when several checkers accept its proof. A useful negative control is to submit intentionally incomplete evidence for an otherwise ordinary toy release and check that the policy returns an unresolved or unsatisfied decision. Such tests exercise the assurance boundary under representative conditions. A positive proof replay exercises another part of the same process.
+
+### Limits of what can be established
+
+No terminating general-purpose algorithm decides every nontrivial semantic property of unrestricted programs. Turing's and Rice's results motivate the practical use of restricted models, invariants, abstractions and explicit treatment of unresolved obligations. Gödel's incompleteness theorems impose a distinct limit on sufficiently expressive formal foundations. Neither result prevents proving particular properties in a suitable model.[^the-emergence-of-provable-cybersecurity-turing][^the-emergence-of-provable-cybersecurity-rice][^the-emergence-of-provable-cybersecurity-godel]
+
+Complexity also matters within decidable models. An unconstrained system with $n$ Boolean state variables has $2^n$ possible assignments. Reachability constraints, symbolic representations and inductive invariants can make some such systems tractable. The count alone gives no performance prediction for a particular model. Automated discovery of a useful invariant can materially improve a verification campaign even where the worst-case limitation remains.
+
+Physical evidence answers questions that internal deduction cannot settle. A theorem may show what follows from an entropy assumption, but the performance of a physical entropy source depends on design, validation and operating conditions. Similarly, seL4 documents assumptions and scope concerning hardware, low-level operations, initialization, DMA and observations represented by the model. Binary-level verification can remove particular compiler and linker dependencies while leaving physical and environmental obligations in place.[^the-emergence-of-provable-cybersecurity-entropy][^the-emergence-of-provable-cybersecurity-sel4]
+
+An audit of twelve public Lean hardware projects illustrates why checking strength and artifact reach should be recorded separately. Mahmud's preprint reports that 86.6% of 14,294 counted theorems were kernel-checked under the study's classification, while none of the audited headline results combined kernel-only checking with direct applicability to the hardware artifact. These are sample-specific observations reported by the author. A model-level result can still constitute valuable evidence when its scope is clear.[^the-emergence-of-provable-cybersecurity-hardware-audit]
+
+Composition creates a further boundary. If component $C_1$ guarantees $G_1$ under $A_1$ and component $C_2$ guarantees $G_2$ under $A_2$, a system argument must establish that composition satisfies those assumptions and that the guarantees together imply the desired system property. For example, a message-authentication guarantee can support a command-authorization decision, but it does not express which authenticated party is authorized to issue the command.
+
+### Measuring assurance obligations
+
+An assurance program can measure coverage relative to a versioned inventory of security obligations. The denominator should include relevant obligations that have yet to be formalized. A discovery that expands that inventory can reduce measured coverage while improving knowledge about the program. NIST's measurement guidance likewise emphasizes matching a measure to its intended use and documenting its data and limitations.[^the-emergence-of-provable-cybersecurity-nist-measurement]
+
+For $n$ recorded obligations, define binary indicators $f_i$, $v_i$, $b_i$ and $o_i$ for approved formalization, accepted proof, artifact binding and current operational applicability. One proposed measure counts obligations whose full evidence chain satisfies the designated criteria:
+
+$$
+C_{\mathrm{E2E}} = \frac{1}{n}\sum_{i=1}^{n} f_i v_i b_i o_i.
+$$ {#eq-the-emergence-of-provable-cybersecurity-measurement}
+
+The product requires all four conditions for each obligation. An organization should separately track failed, unresolved and explicitly excluded entries. A high aggregate score cannot compensate for a missing mandatory obligation. Mutation analysis, independent replay rates and artifact-level coverage provide additional views, each with a defined denominator.[^the-emergence-of-provable-cybersecurity-coverage]
+
+@fig-the-emergence-of-provable-cybersecurity-weighted-assurance gives a synthetic comparison. Project A completes 90 routine obligations and zero of 10 critical obligations. Project B completes 60 routine and all 10 critical obligations. An illustrative weight of ten for each critical obligation reverses the order produced by unweighted counts. The critical gate reaches the same conclusion for all positive weights because it directly requires completion of every designated critical obligation.
+
+![A hypothetical comparison of count coverage, priority-weighted coverage and a mandatory critical gate.](weighted-assurance.png){#fig-the-emergence-of-provable-cybersecurity-weighted-assurance fig-alt="Project A completes 90 percent of obligations but zero critical items. Project B completes 70 percent overall and all ten critical items. Weighted coverage is 47.4 percent and 84.2 percent respectively."}
+
+Assurance also has a time dimension. Track the interval between a relevant change and restoration of sufficient evidence. Report unfinished cases as ongoing observations so that persistent gaps remain visible. Weighted obligation-days can summarize how long obligations were unresolved under an explicitly chosen priority model. These measures describe coverage and maintenance under the applicable policy. A risk or availability estimate would require separate evidence.
+
+## A roadmap toward renewable digital trust
+
+The transition from demonstration to infrastructure can proceed through six capabilities. The stages specify deliverables and dependencies. Adoption timelines require evidence about organizational capacity, tool interoperability and maintenance costs.
+
+@tbl-the-emergence-of-provable-cybersecurity-maturity-model defines the exit criterion for each proposed stage. An organization can apply the roadmap first to a high-consequence obligation, such as a firmware authorization decision, and then expand its scope as the relevant evidence becomes maintainable.
+
+::: {.table-responsive}
+
+| Stage | Capability | Observable deliverable |
+|---|---|---|
+| 1 | Inventory consequential security claims and assumptions | Versioned map from critical functions to current evidence and dependencies |
+| 2 | Approve formal specifications independently | Reviewed propositions, semantic dependencies, scope and exclusions |
+| 3 | Introduce verified components and relate them to releases | Evidence bound to identifiable implementations under stated conditions |
+| 4 | Maintain evidence through change | Reproducible checks and release decisions that record unresolved obligations |
+| 5 | Apply evidence to deployment decisions | Traceable correspondence and operational applicability assessments |
+| 6 | Reassess and reconstruct trust | Dependency-aware decisions and recovery procedures authorized independently of the affected dependency |
+
+: Proposed roadmap. Its stages represent maintained capabilities rather than empirical maturity ratings. {#tbl-the-emergence-of-provable-cybersecurity-maturity-model}
+
+:::
+
+The order reflects practical dependencies. An organization cannot easily reassess the impact of a changed assumption if it has no record of where that assumption is used. It cannot inherit a proof across releases unless it can determine which implementation and definitions the proof concerns. Independent recovery matters at the last stage because a new mechanism may have to be authorized after the ordinary authorization path has lost its justification.
+
+### Conclusion
+
+The OpenSSL case is significant because it provides a reported connection between a working software lineage, an explicit model and a concrete executable target. The strength of that contribution becomes clearer when its scope is stated precisely. Signal, Everest, Fiat Cryptography, Formosa and seL4 show complementary ways to move evidence across the boundaries between design, mathematics, code and execution.
+
+Artificial intelligence may change both the production of formal proofs and the pace at which organizations must respond to new mathematical knowledge. The first development expands the evidence available for release and deployment. The second increases the value of knowing which assumptions support a decision and how to reconstruct that decision if a premise changes. Their interaction turns on an architectural capability to keep evidence attached to its requirements, artifacts and environments.
+
+Machine-verifiable evidence can improve justified reliance when consumers can answer four questions. What property was established? Which artifact does it concern? Which assumptions connect it to the operating system? What does the operator do when those assumptions change? The appendices follow one small authorization example through that lifecycle.
+
+## Appendix A — A Lean model of update authorization
+
+The example models a function that authorizes a firmware update only when signature validation, signer authorization and target compatibility are all true and the proposed version is strictly newer. The first three fields are evidence inputs supplied by other mechanisms. The model establishes no facts about the correctness of those mechanisms. The version is the modeled current state at the instant of the decision.
+
+```lean
+import Mathlib
+
+structure UpdateRequest where
+  signatureValid : Bool
+  signerAuthorized : Bool
+  targetCompatible : Bool
+  version : Nat
+
+structure DeviceState where
+  installedVersion : Nat
+
+def UpdatePolicy (u : UpdateRequest) (s : DeviceState) : Prop :=
+  u.signatureValid = true ∧
+  u.signerAuthorized = true ∧
+  u.targetCompatible = true ∧
+  s.installedVersion < u.version
+
+def acceptUpdate (u : UpdateRequest) (s : DeviceState) : Bool :=
+  u.signatureValid && u.signerAuthorized && u.targetCompatible &&
+  decide (s.installedVersion < u.version)
+
+theorem acceptUpdate_correct (u : UpdateRequest) (s : DeviceState) :
+    acceptUpdate u s = true ↔ UpdatePolicy u s := by
+  simp [acceptUpdate, UpdatePolicy, Bool.and_eq_true] <;> tauto
+
+theorem accepted_update_is_newer (u : UpdateRequest) (s : DeviceState)
+    (h : acceptUpdate u s = true) : s.installedVersion < u.version := by
+  exact ((acceptUpdate_correct u s).mp h).2.2.2
+```
+
+The correspondence theorem states both soundness and completeness relative to the modeled policy. The second theorem expresses the anti-rollback consequence for the authorization decision. A complete installation invariant would require a transition model. In particular, another update could change the current version between authorization and installation. Protected version storage, concurrency, atomicity, exception handling and physical device behavior remain separate obligations.
+
+The [Lean source](supplementary/update-policy/UpdatePolicy.lean) adds executable examples, a controlled specification-discrimination check on a toy implementation and axiom inspections. The source is an uncompiled candidate. Reproduction requires a compatible Lean 4 and Mathlib project, a pinned toolchain and a retained check log. The intended command is `lake env lean UpdatePolicy.lean` from that project. The Python results in Appendices C and D do not determine the Lean proof status.
+
+## Appendix B — Distributing scoped formal assurance
+
+The proposed FABOM identifies the subject artifact, formal statement, proof evidence, allowed dependencies, correspondent artifact and deployment conditions. The producer's statement of proof status is input to a consumer's review. Approval of the specification and sufficient deployment evidence are separate decisions. The following example retains unresolved states because neither binary correspondence nor proof checking was established for Appendix A.
+
+```yaml
+schemaVersion: "0.1-draft"
+documentType: formal-assurance-manifest
+subject:
+  name: industrial-update-authorizer-example
+  artifactDigest: "<digest of identified release>"
+claim:
+  id: SEC-REQ-UPDATE-001
+  statement: acceptUpdate_correct
+  source: supplementary/update-policy/UpdatePolicy.lean
+  specificationApproval: pending
+  proofStatus: not-checked
+  verificationEnvironment:
+    leanToolchain: "<pinned version>"
+    mathlibRevision: "<pinned revision>"
+    axiomPolicy: "<approved policy reference>"
+  artifactCorrespondence: not-established
+  applicability:
+    model: sequential authorization decision
+    dependencies:
+      - trustworthy signature-verification result
+      - approved signer-policy result
+      - trustworthy device-compatibility result
+      - protected current-version input
+    excludes:
+      - cryptographic implementation
+      - concurrent or interrupted installation
+      - physical equipment behavior
+  operationalAuthorization: not-authorized
+```
+
+As shown in @fig-the-emergence-of-provable-cybersecurity-fabom-integration, the manifest can be distributed with component inventories, cryptographic inventories, build provenance and deployment attestations. Each addresses a different question. An attestation concerning an artifact can identify who made a claim and what it refers to. The consumer must still evaluate the claim's content and evidential sufficiency. A dependency change identifies claims to reassess through graph reachability. If more than one evidence path supports a claim, further evaluation determines whether authorization can continue.
+
+```{mermaid}
+%%| label: fig-the-emergence-of-provable-cybersecurity-fabom-integration
+%%| fig-cap: "The proposed manifest connects formal claims to other supply-chain and deployment evidence."
+%%| fig-alt: "SBOM, CBOM, provenance, formal evidence and deployment observations feed the assurance graph. A consumer evaluates the evidence and its applicability."
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TB
+    M2_SBOM[("SBOM and CBOM")] --> M2_GRAPH[("Assurance dependency graph")]
+    M2_PROV[("Build provenance")] --> M2_GRAPH
+    M2_MANIFEST[("Formal assurance manifest")] --> M2_GRAPH
+    M2_DEPLOY["Deployment evidence"] --> M2_GRAPH
+    M2_GRAPH --> M2_GATE{"Consumer policy satisfied?"}
+    M2_GATE -->|"Yes"| M2_GRANT["Authorize scoped reliance"]
+    M2_GATE -->|"No or unresolved"| M2_OPEN["Record gaps and reassess"]
+    classDef evidence fill:#E8F4F4,stroke:#087F8C,color:#172B4D
+    classDef pending fill:#FFF3E8,stroke:#B65C20,color:#172B4D
+    class M2_SBOM,M2_PROV,M2_MANIFEST,M2_GRAPH evidence
+    class M2_OPEN pending
+```
+
+## Appendix C — Continuous verification and release policy
+
+Continuous Formal Verification makes specification approval, formal proof replay, artifact evidence and release decisions part of the same lifecycle. A change to source, formal definitions, the compiler, the checker, deployment configuration or accepted assumptions may trigger different checks. Some events require a new proof. Others require reevaluating operational evidence for a theorem that has not changed. @fig-the-emergence-of-provable-cybersecurity-appendix-cfv-architecture places these checks upstream of the independently governed release decision.
+
+```{mermaid}
+%%| label: fig-the-emergence-of-provable-cybersecurity-appendix-cfv-architecture
+%%| fig-cap: "Independent specification and release control in the proposed verification workflow."
+%%| fig-alt: "Approved specifications, source changes and external evidence trigger impact assessment. Conventional checks, proof replay and artifact identification converge at a release gate under an approved policy."
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TB
+    M3_CHANGE["Source or dependency change"] --> M3_IMPACT("Assess affected obligations")
+    M3_EXT["Changed external evidence"] --> M3_IMPACT
+    M3_IMPACT --> M3_TEST("Run conventional checks")
+    M3_IMPACT --> M3_PROOF("Generate or replay candidate proof")
+    M3_IMPACT --> M3_BUILD("Identify release artifact")
+    M3_SPEC[("Independently approved specification and axioms")] --> M3_CHECK("Check proof against baseline")
+    M3_PROOF --> M3_CHECK
+    M3_BUILD --> M3_BIND("Establish correspondence")
+    M3_CHECK --> M3_BIND
+    M3_TEST --> M3_GATE{"Mandatory release evidence satisfied?"}
+    M3_BIND --> M3_GATE
+    M3_POLICY[("Release policy")] --> M3_GATE
+    M3_GATE -->|"Yes"| M3_RELEASE["Eligible release"]
+    M3_GATE -->|"No or unresolved"| M3_HOLD["Record blocking obligation"]
+    classDef evidence fill:#E8F4F4,stroke:#087F8C,color:#172B4D
+    classDef pending fill:#FFF3E8,stroke:#B65C20,color:#172B4D
+    class M3_SPEC,M3_POLICY evidence
+    class M3_HOLD pending
+```
+
+The [release evaluator](supplementary/release_policy.py) takes pre-assessed evidence states for artifact identity, specification approval, proof validation, axiom policy, artifact correspondence, assumption applicability and conventional checks. Every mandatory condition must be satisfied. Absent evidence is unresolved, and an unexpected value blocks approval. The evaluator takes the authenticity and adequacy of the input assessments as external requirements. In a real CI system, the checking environment and release policy require independent governance, and industrial deployment still follows the asset owner's change process.
+
+The [regression suite](supplementary/test_assurance.py) exercises all $3^7=2{,}187$ assignments over the specified three-state input domain. Exactly one assignment authorizes ordinary release. The other tests cover missing and unexpected evidence, the synthetic trust-path cases and cycle rejection. The [validation log](supplementary/validation-log.txt) records ten passing test methods. The example is an executable policy evaluator within a reference architecture. The proposed production pipeline, specification-identity mechanism and artifact binding require further implementation.
+
+## Appendix D — Reassessing trust after an assumption changes
+
+The experiment models a synthetic portfolio of four systems using a directed acyclic graph. Each system has accepted proof evidence, an applicable environment and a trust condition. Inputs take three values: satisfied, unresolved or unsatisfied. Conjunction returns unsatisfied whenever a required input is unsatisfied. Disjunction returns satisfied whenever an independently sufficient path is satisfied. With no determining input, unresolved inputs remain unresolved. The model presumes alternative sufficiency under a defined policy and does not model a cryptographic combiner.
+
+Let $P=H_P\land B_P$ represent the primary path, where $H_P$ is the status of the primary assumption and $B_P$ is the status of implementation binding. Let $Q$ be a separately accepted alternative path, $I_A$ an independent recovery authority for A, and $M_A,M_C$ evaluated migration evidence. The four trust conditions are
+
+$$
+\begin{aligned}
+T_A &= P\lor(I_A\land M_A),\\
+T_B &= P\lor Q,\\
+T_C &= P\lor(H_P\land M_C),\\
+T_D &= Q.
+\end{aligned}
+$$
+
+The distinction between migration and its authorization becomes explicit in $T_C$. Both branches require $H_P$, so $T_C=H_P\land(B_P\lor M_C)$. When $H_P$ is unsatisfied, additional migration evidence leaves C's trust condition unsatisfied. A can restore its condition if its separate recovery authority and migration evidence each suffice. B retains its alternative, and D relies solely on that alternative. These are structural properties of the model.
+
+::: {.table-responsive}
+
+| Event | A | B | C | D | Satisfied |
+|---|---|---|---|---|---:|
+| Baseline | Satisfied | Satisfied | Satisfied | Satisfied | 4/4 |
+| Primary assumption under review | Unresolved | Satisfied | Unresolved | Satisfied | 2/4 |
+| Primary assumption rejected | Unsatisfied | Satisfied | Unsatisfied | Satisfied | 2/4 |
+| Migration evidence evaluated | Satisfied | Satisfied | Unsatisfied | Satisfied | 3/4 |
+
+: Executed results for the synthetic portfolio. Proof validity is held constant as a model input. {#tbl-the-emergence-of-provable-cybersecurity-appendix-d-results}
+
+:::
+
+@fig-the-emergence-of-provable-cybersecurity-appendix-d-assurance-evolution tracks assurance at the system level. @fig-the-emergence-of-provable-cybersecurity-appendix-d-continuity tracks the portfolio share meeting the modeled policy. The latter is 100%, 50%, 50% and 75% across the four ordinal events. One of the two systems whose conditions became unsatisfied subsequently recovers. These are properties of the example and its policy. Service availability, compromise probability and real-world recovery effectiveness require different evidence.
+
+![Four systems diverge in assurance after a shared assumption enters review, while their assumed proof status remains constant.](supplementary/assurance-evolution.png){#fig-the-emergence-of-provable-cybersecurity-appendix-d-assurance-evolution fig-alt="Two four-by-four matrices compare constant assumed proof status against changing operational assurance. A and C become unresolved and then unsatisfied. A recovers after migration evaluation."}
+
+![Portfolio assurance continuity falls from four systems to two and then rises to three.](supplementary/assurance-continuity.png){#fig-the-emergence-of-provable-cybersecurity-appendix-d-continuity fig-alt="Across four ordinal events, the assumed proof status remains at 100 percent while the modeled operational share is 100, 50, 50 and 75 percent."}
+
+In reliability terms, the primary premise is a singleton cut set for C's trust condition. A and C differ in the dependency required to authorize recovery, even when both possess a migration procedure. For real deployments, evaluating this distinction requires inspecting common roots, administrative identities, update channels, operational access and fallback procedures. Recovery-aware cryptographic agility asks whether a replacement can be authenticated, installed and independently assessed when the ordinary basis for authorization has been withdrawn.
+
+The supplementary [simulation](supplementary/renewable_trust_simulation.py), [figure script](supplementary/render_figures.py) and [reproduction guide](supplementary/README.md) specify the experiment. Inputs are deterministic, the graph is acyclic and the model assumes the sufficiency and independence of its alternative paths. No cryptographic attack, product compromise or physical process is simulated. The numerical results and sensitivity tests establish the behavior of the supplied model under those conditions.
+
+[^the-emergence-of-provable-cybersecurity-axiom-report]: Axiom Math. (2026, December 16). **Formally Verifying OpenSSL — Technical Report**. *Axiom Math Research*. [Technical report](https://axiommath.ai/research/technical-report-openssl/).
+[^the-emergence-of-provable-cybersecurity-axiom-project]: Axiom Math. (2026, December 16). **Formally Verifying OpenSSL: Mathematical Proofs for Internet Infrastructure**. *Axiom Math Research*. [Research announcement](https://axiommath.ai/research/verifying-openssl/) · [Project website](https://openssl.axiommath.ai/).
+[^the-emergence-of-provable-cybersecurity-axiom-repository]: Axiom Math. (n.d.). **lean-openssl**. *GitHub*. [Repository](https://github.com/AxiomMath/lean-openssl).
+[^the-emergence-of-provable-cybersecurity-openssl-foundation]: OpenSSL Foundation. (2026, December 17). **Formal Verification of the TLS 1.3 Client in OpenSSL**. *OpenSSL Foundation*. [Project statement](https://openssl.foundation/news/formal-verification-of-the-tls-1-3-client-in-openssl).
+[^the-emergence-of-provable-cybersecurity-knowledge-compiler]: Montano, A. (n.d.). **The Knowledge Compiler — Can Science, Law and Engineering Become Machine-Verifiable?** *Random Bits of Knowledge*. [Article](https://4m4.it/posts/the-knowledge-compiler-can-science-law-and-engineering-become-machine-verifiable/index.html).
+[^the-emergence-of-provable-cybersecurity-cryptographic-certainty]: Montano, A. (2026, December 3). **The End of Cryptographic Certainty**. *Random Bits of Knowledge*. [Longform article](https://4m4.it/longforms/end-cryptographic-cenrtainty/index.html).
+[^the-emergence-of-provable-cybersecurity-preparing-for-failure]: Montano, A. (n.d.). **Preparing for Cryptographic Failure**. *Random Bits of Knowledge*. [Article](https://4m4.it/posts/preparing-for-cryptographic-failure/index.html).
+[^the-emergence-of-provable-cybersecurity-hmac]: Beringer, L., Petcher, A., Ye, K. Q., & Appel, A. W. (2015). **Verified Correctness and Security of OpenSSL HMAC**. *24th USENIX Security Symposium*. [Paper](https://www.usenix.org/conference/usenixsecurity15/technical-sessions/presentation/beringer).
+[^the-emergence-of-provable-cybersecurity-everest]: Ahman, D., et al. (2025). **Project Everest: Perspectives from Developing Industrial-Grade High-Assurance Software**. *Project Everest*, retrospective manuscript used for the figure. [Manuscript](https://project-everest.github.io/assets/everest-perspectives-2025.pdf) · Zinzindohoué, J.-K., Bhargavan, K., Protzenko, J., & Beurdouche, B. (2017). **HACL*: A Verified Modern Cryptographic Library**. *ACM CCS*. [Project documentation](https://hacl-star.github.io/Overview.html).
+[^the-emergence-of-provable-cybersecurity-fiat]: Erbsen, A., et al. (2019). **Simple High-Level Code for Cryptographic Arithmetic — With Proofs, Without Compromises**. *IEEE Symposium on Security and Privacy*. [Paper](https://dspace.mit.edu/entities/publication/db0b2fa2-9c1e-450a-b64e-e23c025df2ed) · MIT Programming Languages and Verification Group. (n.d.). **Fiat Cryptography**, Status of Backends. *GitHub*. [Repository documentation](https://github.com/mit-plv/fiat-crypto#status-of-backends).
+[^the-emergence-of-provable-cybersecurity-formosa]: Formosa Crypto. (n.d.). **Tools and Projects**. *Formosa Crypto*. [Project documentation](https://formosa-crypto.org/tools/).
+[^the-emergence-of-provable-cybersecurity-nist-pq]: National Institute of Standards and Technology. (2024). **FIPS 203, FIPS 204 and FIPS 205**. *NIST*. [Standards listing](https://csrc.nist.gov/projects/post-quantum-cryptography/publications).
+[^the-emergence-of-provable-cybersecurity-libcrux]: libcrux contributors. (n.d.). **ML-KEM Verification Status**. *libcrux repository*. [Verification inventory](https://github.com/cryspen/libcrux/blob/main/libcrux-ml-kem/proofs/verification_status.md). Figure snapshot accessed December 17, 2026.
+[^the-emergence-of-provable-cybersecurity-signal]: Chaudhuri, S., et al. (2026). **AlphaProof Code: Verifying Signal’s Security at the Machine-Code Level**. *Google DeepMind*, §§5–6 and Table 3. [Technical report](https://deepmind.google/documents/36/Formal_Verification_of_Signal_4.pdf) · [Lean development](https://google-deepmind.github.io/code-verification/).
+[^the-emergence-of-provable-cybersecurity-opal]: Liu, C., et al. (2026, November 30). **OPAL: Optimizing Proofs at Library Scale via Metric-Driven Coding Agents**. *arXiv*, Table 7. [Preprint](https://arxiv.org/abs/2611.40707).
+[^the-emergence-of-provable-cybersecurity-lean-validation]: Lean FRO. (n.d.). **Validating a Lean Proof**. *The Lean Language Reference*. [Official documentation](https://lean-lang.org/doc/reference/latest/ValidatingProofs/).
+[^the-emergence-of-provable-cybersecurity-assurance-cases]: Lipson, H. (2013). **Assurance Cases Overview**. *Software Engineering Institute, Carnegie Mellon University*. [Research publication](https://www.sei.cmu.edu/library/assurance-cases-overview/).
+[^the-emergence-of-provable-cybersecurity-sacm]: Object Management Group. (n.d.). **Structured Assurance Case Metamodel**. *OMG*. [Formal specification](https://www.omg.org/spec/SACM/).
+[^the-emergence-of-provable-cybersecurity-supply-chain]: OWASP Foundation. (n.d.). **CycloneDX Specification**. *CycloneDX*. [Technical specification](https://cyclonedx.org/specification/) · in-toto Project. (n.d.). **Attestation Framework**. *in-toto*. [Repository](https://github.com/in-toto/attestation) · OpenSSF. (n.d.). **Supply-chain Levels for Software Artifacts**. *SLSA*. [Technical specification](https://slsa.dev/spec/).
+[^the-emergence-of-provable-cybersecurity-cra]: European Parliament and Council. (2024). **Regulation (EU) 2024/2847 — Cyber Resilience Act**. *Official Journal of the European Union*, particularly Annexes I and VII. [Official text](https://eur-lex.europa.eu/eli/reg/2024/2847/oj).
+[^the-emergence-of-provable-cybersecurity-nis2]: European Parliament and Council. (2022). **Directive (EU) 2022/2555 — NIS 2 Directive**. *Official Journal of the European Union*, Articles 21–23. [Official text](https://eur-lex.europa.eu/eli/dir/2022/2555/oj).
+[^the-emergence-of-provable-cybersecurity-eucc]: European Commission. (2024). **Commission Implementing Regulation (EU) 2024/482 — European Common Criteria-Based Cybersecurity Certification Scheme**. *Official Journal of the European Union*. [Official text](https://eur-lex.europa.eu/eli/reg_impl/2024/482/oj).
+[^the-emergence-of-provable-cybersecurity-turing]: Turing, A. M. (1937). **On Computable Numbers, with an Application to the Entscheidungsproblem**. *Proceedings of the London Mathematical Society*, s2-42(1), 230–265. [DOI](https://doi.org/10.1112/plms/s2-42.1.230).
+[^the-emergence-of-provable-cybersecurity-rice]: Rice, H. G. (1953). **Classes of Recursively Enumerable Sets and Their Decision Problems**. *Transactions of the American Mathematical Society*, 74(2), 358–366. [DOI](https://doi.org/10.2307/1990888).
+[^the-emergence-of-provable-cybersecurity-godel]: Raatikainen, P. (2025). **Gödel’s Incompleteness Theorems**. *Stanford Encyclopedia of Philosophy*. [Reference article](https://plato.stanford.edu/entries/goedel-incompleteness/).
+[^the-emergence-of-provable-cybersecurity-entropy]: Sönmez Turan, M., Barker, E., Kelsey, J., McKay, K., Baish, M., & Boyle, M. (2018). **Recommendation for the Entropy Sources Used for Random Bit Generation** (NIST SP 800-90B). *NIST*. [Official publication](https://csrc.nist.gov/pubs/sp/800/90/b/final).
+[^the-emergence-of-provable-cybersecurity-sel4]: seL4 Foundation. (n.d.). **What the Proofs Assume**. *seL4*. [Project documentation](https://www.sel4.systems/Verification/assumptions.html).
+[^the-emergence-of-provable-cybersecurity-nist-measurement]: Schroeder, K., Trinh, H., & Pillitteri, V. (2024). **Measurement Guide for Information Security, Volume 1 — Identifying and Selecting Measures**. *NIST*. [DOI](https://doi.org/10.6028/NIST.SP.800-55v1).
+[^the-emergence-of-provable-cybersecurity-coverage]: Chockler, H., Kupferman, O., & Vardi, M. Y. (2006). **Coverage Metrics for Temporal Logic Model Checking**. *Formal Methods in System Design*. [Research publication](https://research.ibm.com/publications/coverage-metrics-for-temporal-logic-model-checking).
+
+[^the-emergence-of-provable-cybersecurity-symbolic]: ProVerif contributors. (n.d.). **ProVerif: Automated Symbolic Protocol Verification**. *Inria*. [Project documentation](https://bblanche.gitlabpages.inria.fr/proverif/) · Tamarin contributors. (n.d.). **The Tamarin Prover**. *Tamarin project*. [Project documentation](https://tamarin-prover.com/).
+[^the-emergence-of-provable-cybersecurity-pcc]: Necula, G. C. (1997). **Proof-Carrying Code**. *24th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages*. [Paper](https://homes.cs.washington.edu/~mernst/teaching/6.893/readings/necula-popl97.pdf).
+[^the-emergence-of-provable-cybersecurity-qed-leaf]: Bajpai, V., & Rheinbach, O. (2026, December 10). **Re-checking the Lean Formalization of the Riemann Hypothesis — QED_LEAF: A Release Gate for Lean 4 with a Proved Decision Policy**. *arXiv*. [Preprint](https://arxiv.org/abs/2612.17783).
+[^the-emergence-of-provable-cybersecurity-hardware-audit]: Mahmud, Y. (2026, December 11). **How Much Can You Trust a Lean 4 Hardware Proof? Trust Boundaries, Ecosystem Audit, and Certificate-Checking Costs**. *arXiv*. [Preprint](https://arxiv.org/abs/2612.19369).
