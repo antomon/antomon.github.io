@@ -179,6 +179,25 @@ local function parse_yaml_front_matter(content)
     end
   end
 
+  -- Use the same YAML reader as generate-series.lua for series membership
+  -- and draft status (including quoted, commented and multiline values).
+  local parsed = pandoc.read("---\n" .. yaml .. "\n---\n", "markdown").meta
+  local series_type = pandoc.utils.type(parsed.series)
+  meta.series = nil
+  if parsed.series ~= nil
+    and series_type ~= "MetaList"
+    and series_type ~= "List"
+    and series_type ~= "MetaMap"
+  then
+    local series_title = trim(pandoc.utils.stringify(parsed.series))
+    if series_title ~= "" then
+      meta.series = series_title
+    end
+  end
+
+  local draft = pandoc.text.lower(trim(pandoc.utils.stringify(parsed.draft or "")))
+  meta.draft = draft == "true" or draft == "yes" or draft == "1"
+
   return meta
 end
 
@@ -455,6 +474,45 @@ local function collect_related(project_root, current_key, current_categories, co
   return related
 end
 
+local function collect_related_series(project_root, current_key, series_title)
+  local related = {}
+
+  -- A series can span both collections, regardless of topical categories.
+  for _, collection in ipairs({ "longforms", "posts" }) do
+    for _, file in ipairs(list_collection_index_files(project_root, collection)) do
+      local key = canonical_key(file)
+      if key and key ~= current_key then
+        local meta = parse_yaml_front_matter(read_file(file))
+        if meta
+          and not meta.draft
+          and meta.series == series_title
+          and meta.title
+          and trim(meta.title) ~= ""
+        then
+          local item = related_item(key, meta, 0)
+          -- Match the series generator's date-modified ordering. Normalize
+          -- dates so equivalent YAML date formats compare chronologically.
+          item.date_modified = pandoc.utils.normalize_date(item.date_modified) or ""
+          item.date = pandoc.utils.normalize_date(item.date) or ""
+          item.key = key
+          table.insert(related, item)
+        end
+      end
+    end
+  end
+
+  table.sort(related, function(x, y)
+    local x_date = x.date_modified ~= "" and x.date_modified or x.date
+    local y_date = y.date_modified ~= "" and y.date_modified or y.date
+    if x_date ~= y_date then
+      return x_date > y_date
+    end
+    return x.key < y.key
+  end)
+
+  return related
+end
+
 local function collect_related_longforms_for_category(project_root, current_key, category)
   local files = list_collection_index_files(project_root, "longforms")
   local related = {}
@@ -674,6 +732,21 @@ function Pandoc(doc)
     if series_meta_html then
       table.insert(doc.blocks, pandoc.RawBlock("html", series_meta_html))
     end
+
+    -- Place the three most recently updated other articles in this series
+    -- before category-based suggestions, even without topical categories.
+    local related_series = collect_related_series(
+      project_root,
+      current_key,
+      current_meta.series
+    )
+    append_related_section(
+      doc,
+      "See also articles in this series",
+      related_series,
+      3,
+      false
+    )
   end
 
   if not current_meta.categories or #current_meta.categories == 0 then
