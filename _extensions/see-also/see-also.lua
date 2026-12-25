@@ -740,12 +740,15 @@ function Pandoc(doc)
       current_key,
       current_meta.series
     )
+    local series_heading = 'See also articles in this <a href="/series/'
+      .. html_escape(slugify_series(current_meta.series))
+      .. '/">series</a>'
     append_related_section(
       doc,
-      "See also articles in this series",
+      series_heading,
       related_series,
       3,
-      false
+      true
     )
   end
 
