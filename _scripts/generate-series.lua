@@ -321,18 +321,14 @@ local function append_listing_yaml(lines, group)
   for _, article in ipairs(group.articles) do
     table.insert(lines, "      - " .. yaml_quote(article.rel))
   end
-  table.insert(lines, "    page-size: 3")
+  table.insert(lines, "    page-size: 6")
   table.insert(lines, "    sort: \"date-modified desc\"")
   table.insert(lines, "    type: grid")
-  table.insert(lines, "    fields: [image, title, subtitle, categories, description, author, date, date-modified, keywords, audiences, difficulty]")
+  table.insert(lines, "    fields: [image, title, subtitle]")
   table.insert(lines, "    sort-ui: false")
   table.insert(lines, "    filter-ui: false")
-  table.insert(lines, "    categories: true")
+  table.insert(lines, "    categories: false")
   table.insert(lines, "    max-description-length: 500")
-  table.insert(lines, "    field-display-names:")
-  table.insert(lines, "      keywords: Keywords")
-  table.insert(lines, "      audiences: Audiences")
-  table.insert(lines, "      difficulty: Difficulty")
 end
 
 local function generate_series_index(project_root, series)
