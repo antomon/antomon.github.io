@@ -1,0 +1,990 @@
+---
+title: "Appendix D — The compositional nature of industrial cybersecurity"
+subtitle: "From subsystem guarantees to enforceable system-level invariants"
+description: "A formal and practical method for composing industrial security properties across devices, zones, conduits, trust domains, shared services and EPC contractual demarcations, illustrated through a battery energy storage system."
+author: "Antonio Montano"
+date: 2026-12-27
+date-modified: 2026-12-27
+abstract: |
+  Industrial cybersecurity is not generally compositional under the naive rule that secure components produce a secure system. Components may fulfil their individual requirements while their interfaces violate semantic assumptions, their guarantees depend circularly on one another, or their supporting services introduce common-cause failures and shared authority. This appendix develops a constructive alternative based on trace semantics, assume–guarantee contracts, compatibility and consistency obligations, inductive invariants, typed dependency graphs and bounds on the propagation of specified disturbances. It distinguishes properties of individual executions from relational security properties, and shows why local integrity, confidentiality and resource availability do not automatically imply their system-level counterparts. A worked 90 MW BESS example derives command authority, aggregate power constraints, service availability, disturbance containment and recovery obligations from explicit subsystem contracts, including the treatment of legacy components and compensating controls. The analysis connects these proof obligations to IEC 62443 security-level targets and the seven foundational requirements without introducing a fictitious arithmetic of security levels. Its practical outcome is a finite and bilateral design-review method for EPC contracts: every critical system proposition must be decomposed into local guarantees, discharged assumptions, interface obligations, shared dependencies and independently reviewable evidence.
+categories: [Cybersecurity, OT, IEC 62443, Systems Engineering, BESS, Artificial Intelligence, EPC]
+difficulty: "Advanced"
+audiences: [Asset owners, EPC contractors, System integrators, OT security architects, Control and automation engineers, Commissioning engineers, Technical advisors]
+keywords: "IEC 62443, compositional security, assume-guarantee reasoning, system invariants, interface contracts, dependency graph, common cause, trust propagation, fault containment, compensating controls, BESS, EPC, AI agents"
+jupyter: python3
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+## Executive takeaway
+
+The security of a plant cannot be obtained by averaging the characteristics of its equipment, counting the number of barriers or selecting the highest certificate presented by its suppliers. A plant is a composition: its behaviour results from the joint evolution of components, communication channels, physical processes, environmental services and authority relationships. A locally valid guarantee is therefore not necessarily preserved by integration.
+
+The previous appendices established two prerequisites for addressing this problem. Appendix B distinguished actual, claimed, perceived and demonstrated security; Appendix C classified the invalid inferences that allow a bounded observation to become an unsupported plant-wide claim. This appendix develops the constructive counterpart. It specifies conditions under which a system-level claim can legitimately be derived from locally established guarantees, and conditions under which no such conclusion follows.
+
+For an Engineering, Procurement and Construction (EPC) contract, the practical result is that every material plant-wide property should be expressed as a composition problem with a finite set of proof and evidence obligations. @tbl-appd-executive identifies the fundamental questions.
+
+| Compositional question | Technical consequence | Bilateral project deliverable |
+|---|---|---|
+| What property belongs to the whole plant? | The target cannot be inferred merely from individual device specifications | Plant-level invariant or functional security proposition |
+| What does each subsystem guarantee? | Guarantees must state observable behaviour in a defined model | Subsystem guarantee and evidence register |
+| Under which assumptions does each guarantee hold? | An unfulfilled assumption can invalidate an otherwise correct component argument | Assumption register with evidence and responsible party |
+| Are the interfaces compatible? | Equal protocol syntax does not imply semantic, timing or authority compatibility | Interface control and data contract |
+| What is shared across boundaries? | Shared identities, administration, power, time or software can undermine independence | Typed dependency and authority model |
+| Does composition preserve the required property? | Local claims and certificates must be connected by a valid argument | System-level composition argument and validation |
+| What happens when premises cease to hold? | Degraded modes, recovery, change and reassessment must be specified | Conditional behaviour and assurance-maintenance obligations |
+
+: Executive composition questions and their associated EPC deliverables. {#tbl-appd-executive}
+
+These questions apply at every IEC 62443 target level. Their answers depend on the threat and disturbance model, the consequence of failure, the allocated system requirements and the permissible residual risk. The availability of AI agents is significant insofar as it can change which assumptions concerning capability, effort and coordination remain defensible. It does not change the logic of composition. A local guarantee proved against an admitted class of actions regardless of the identity or skill of the initiator is more robust to such a change than a guarantee conditional on a presumed scarcity of knowledge.
+
+**The core engineering principle is that a protection property must be closed across the relationships that determine it, not merely across the inventory of objects associated with it.** A contractor deserves a bounded, deliverable allocation of obligations; the Owner deserves an integrated argument for the protection of the functions it operates. The method is intended to reconcile those interests.
+
+## 1. Why security is not automatically compositional
+
+### 1.1. Composition as the object of engineering
+
+An industrial installation is not an unordered collection of appliances. A plant controller exchanges commands and observations with a plant management system; protection systems constrain admissible physical transitions; network and identity services mediate certain relationships; software and electrical infrastructure sustain multiple functions. The security of the whole concerns the behaviours that the integrated arrangement admits, including behaviours that no single manufacturer can evaluate in isolation.
+
+NIST SP 800-160 Volume 1 Revision 1 establishes a systems-engineering approach to trustworthy secure systems, and NIST SP 800-82 Revision 3 addresses the particular performance, reliability and safety concerns of operational technology (OT).[^appendix-compositional-industrial-cybersecurity-nist160][^appendix-compositional-industrial-cybersecurity-nist82] The development below adopts that system perspective and uses selected ideas from contract-based design and interface theory. Benveniste and colleagues present a broad mathematical framework for system-design contracts,[^appendix-compositional-industrial-cybersecurity-contracts] while de Alfaro and Henzinger's interface automata capture behavioural assumptions and guarantees at component interfaces, including their temporal aspects.[^appendix-compositional-industrial-cybersecurity-interface] The specific definitions, proof obligations and worked industrial examples here are an original, simplified formulation for EPC engineering, not a reproduction of those formal frameworks in their full generality.
+
+Let the system under consideration contain $n$ components $C_1,\ldots,C_n$. A component might be an engineering workstation, a control system, an application, a battery cell controller, a supporting infrastructure service or a separately modelled operational function. Decomposition does not imply immediate physical separation; one physical server can instantiate several logical components whose common dependencies must remain visible.
+
+Let $E$ represent the admitted environment, including external actors, physical disturbances and other modelled dependencies. Let $K$ represent the composition relation: it defines synchronization, shared variables, message exchange, scheduling, physical coupling, arbitration, and other constraints that determine the joint behaviour. A schematic representation is
+
+$$
+\Sigma=K(C_1,\ldots,C_n,E).
+$$ {#eq-appd-system}
+
+The role of $K$ in @eq-appd-system is indispensable. The same collection of components connected through two different compositions can have different security properties. In particular, changing an identity hierarchy, a shared management service or the way local power requests are aggregated can alter the system behaviour while leaving every product version unchanged.
+
+@fig-appd-composition illustrates this difference between the inventory and the engineered whole.
+
+```{mermaid}
+%%| label: fig-appd-composition
+%%| fig-cap: "Plant behaviour arises from the composition of local mechanisms, interfaces, supporting services and the physical process, not from component attributes in isolation."
+%%| fig-alt: "Three subsystem guarantees feed a composed system. Command semantics, management authority, shared services and physical constraints condition composition. Plant-level security and availability claims are evaluated separately."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    C1[Subsystem A] --> K(Compose behaviours)
+    C2[Subsystem B] --> K
+    C3[Subsystem C] --> K
+    I[Interface semantics and timing] -.->|constrain| K
+    A[Authority and administrative model] -.->|constrains| K
+    E[Shared and environmental dependencies] -.->|condition| K
+    P[Physical process constraints] -.->|constrain| K
+    K --> S[Integrated plant behaviour]
+    S --> V(Evaluate system propositions)
+    V --> R[(Composition assurance record)]
+```
+
+### 1.2. Trace semantics and the lifting of local propositions
+
+A convenient abstraction is a set of traces. Let $\mathcal T_i$ be the set of admitted traces of component $C_i$, and let $\mathcal T_\Sigma$ be the traces admitted by the assembled system, within a specified horizon and threat/disturbance model. A trace contains relevant observations, events or states over time; an abstraction function $\pi_i$ projects a global trace onto the variables and interface events relevant to component $i$.
+
+An important modelling condition is
+
+$$
+\forall \tau\in\mathcal T_\Sigma,\quad
+\pi_i(\tau)\in\mathcal T_i
+\qquad (i=1,\ldots,n).
+$$ {#eq-appd-projection}
+
+@eq-appd-projection states that the local component model covers the behaviours actually induced by composition. This inclusion is not a consequence of naming a component correctly. It depends on the soundness of abstraction and integration, including adverse transitions, concurrency, management and exceptional modes. A local model that assumes a bounded input arrival rate, for example, may not cover actual integration unless the rate bound is established by the surrounding architecture.
+
+Define a trace property $P$ as a subset of a common global trace universe $U$. The system satisfies $P$ if $\mathcal T_\Sigma\subseteq P$. A local trace property $P_i\subseteq U_i$ can be lifted to a global predicate $\widehat P_i$ by inverse projection, $\widehat P_i=\{\tau\in U:\pi_i(\tau)\in P_i\}$. With this notation, the following condition is sufficient for a composed trace property:
+
+$$
+\mathcal T_\Sigma\subseteq
+\bigcap_{i=1}^{n}\widehat P_i
+\quad\land\quad
+\bigcap_{i=1}^{n}\widehat P_i\cap K^\star\subseteq P,
+$$ {#eq-appd-local-to-global}
+
+where $K^\star$ is a set of global traces representing the relevant verified composition constraints, and $\mathcal T_\Sigma\subseteq K^\star$ is assumed.
+
+**Proposition 1 — Local guarantees with an explicit composition constraint.** Under these premises, $\mathcal T_\Sigma\subseteq P$.
+
+**Proof.** Any admitted trace belongs to every lifted local property and to $K^\star$, and hence belongs to $P$ by the second inclusion in @eq-appd-local-to-global. $\square$
+
+The result is elementary yet operationally significant. Evidence for the first inclusion is insufficient unless the second inclusion is justified. The latter is where shared resources, aggregation, precedence, authority and physical coupling enter the assurance argument. It can sometimes be proved mathematically, whereas other cases require a validated engineering abstraction and an appropriate collection of empirical tests.
+
+The proposition establishes a conditional result within the model. It does not establish that the real plant is represented adequately, that the selected property exhausts the security objectives, or that the system admits any operational behaviour. Feasibility, model fidelity and the nonvacuity of the environment are additional obligations.
+
+### 1.3. Counterexample: local bounds do not automatically compose into a plant bound
+
+Consider two abstract physical subsystems whose contributions are $p_1$ and $p_2$. Each correctly maintains the local interval $0\le p_i\le15$ MW. Suppose that a separately stipulated plant interface permits at most 20 MW in the operating context being considered, so that the required joint property is $p_1+p_2\le20$ MW. Both local guarantees can hold at $p_1=p_2=15$ MW while the plant-level property fails.
+
+The missing premise is not another certificate or a higher numerical security level. It is an enforceable relationship between local contributions, such as correctly governed allocation of local budgets whose sum does not exceed the stipulated limit, or an appropriate plant-level supervisory and protective constraint. The underlying example is conceptual: the actual net power at a point of interconnection also depends on electrical losses, auxiliary consumption, reactive power, measurement, dynamics and network constraints. Those dependencies must enter a real guarantee.
+
+@fig-appd-local-global visualizes the distinction between the feasible sets implied by the local statements and the desired joint property. The second model shows one conservative static allocation, not an optimal operating policy.[^appendix-compositional-industrial-cybersecurity-power-model]
+
+```{python}
+#| label: fig-appd-local-global
+#| fig-cap: "A conjunction of two 15 MW local bounds does not establish a stipulated 20 MW aggregate bound. A correctly enforced 10 MW allocation for each component is one sufficient, conservative restriction in this illustrative static model."
+#| fig-alt: "Two square coordinate plots show two subsystem powers. The first shades all combinations permitted by local 15 MW caps, with the upper-right triangle violating a 20 MW aggregate bound. The second shades a 10 MW by 10 MW allocation wholly inside the aggregate limit."
+#| fig-align: center
+#| fig-width: 10.8
+#| fig-height: 5.85
+#| fig-dpi: 180
+#| echo: false
+import numpy as np
+import seaborn as sns
+import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle, Polygon
+
+navy, teal, amber, slate, dark = "#254B76","#087F8C","#B65C20","#64748B","#172B4D"
+with plt.rc_context():
+    sns.set_theme(style="whitegrid",context="notebook",font="DejaVu Sans",
+        rc={"axes.spines.top":False,"axes.spines.right":False,"grid.color":"#E2E8F0",
+            "grid.linewidth":.7,"axes.labelcolor":"#334155","xtick.color":"#475569",
+            "ytick.color":"#475569","text.color":dark,"figure.facecolor":"white","axes.facecolor":"white"})
+    fig,(a,b)=plt.subplots(1,2,figsize=(10.8,5.85))
+    fig.subplots_adjust(left=.10,right=.95,top=.72,bottom=.20,wspace=.31)
+    fig.text(.10,.96,"COMPOSITION  /  LOCAL AND GLOBAL FEASIBILITY",fontsize=9.5,weight="bold",color=teal)
+    fig.text(.10,.895,"Local guarantees need a joint constraint",fontsize=19,weight="bold")
+    fig.text(.10,.838,"Hypothetical static model: 15 MW per unit; aggregate export cap = 20 MW",fontsize=10.4,color=slate)
+    for ax in (a,b):
+        ax.set(xlim=(0,16),ylim=(0,16),xticks=[0,5,10,15],yticks=[0,5,10,15],
+               xlabel="Subsystem 1 contribution (MW)",ylabel="Subsystem 2 contribution (MW)")
+        ax.set_aspect("equal",adjustable="box")
+        ax.add_patch(Rectangle((0,0),15,15,fill=False,edgecolor=slate,ls="--",lw=1.6,zorder=3))
+        ax.plot([5,15],[15,5],color=navy,lw=2.2,zorder=4)
+    a.add_patch(Polygon([(0,0),(15,0),(15,5),(5,15),(0,15)],closed=True,facecolor=teal,alpha=.16))
+    a.add_patch(Polygon([(5,15),(15,15),(15,5)],closed=True,facecolor=amber,alpha=.27,
+                        edgecolor=amber,hatch="//"))
+    a.scatter([15],[15],s=46,marker="x",color=amber,zorder=5)
+    a.text(12.0,12.8,"Violates\nplant cap",color=amber,fontsize=9.2,ha="center",va="center")
+    a.text(3.0,3.8,"Satisfies\nplant cap",color=teal,fontsize=9.2,ha="left")
+    a.set_title("A  /  Local limits alone",loc="left",weight="bold",fontsize=12,pad=12)
+    b.add_patch(Polygon([(0,0),(15,0),(15,5),(5,15),(0,15)],closed=True,facecolor=slate,alpha=.08))
+    b.add_patch(Rectangle((0,0),10,10,facecolor=teal,alpha=.24,edgecolor=teal,lw=2,zorder=2))
+    b.scatter([10],[10],color=teal,s=40,zorder=5)
+    b.text(1.0,4.0,"Enforced\nallocation",color=teal,fontsize=9.2,ha="left")
+    b.annotate("10 + 10 = 20 MW",(10,10),xytext=(7.1,13.3),
+               fontsize=8.8,color=teal,ha="left",
+               arrowprops={"arrowstyle":"-","color":teal})
+    b.set_title("B  /  Sufficient joint allocation",loc="left",weight="bold",fontsize=12,pad=12)
+    fig.text(.10,.083,"Dashed square: local limits. Navy diagonal: aggregate cap. Hatching: locally admissible but globally inadmissible.",fontsize=8.7,color=slate)
+    fig.text(.10,.045,"Static hypothetical model; no loss, reactive-power, dynamic or measurement assumptions for a real BESS are implied.",fontsize=8.7,color=slate)
+    plt.show()
+```
+
+The counterexample also explains why secure-by-design local products do not by themselves establish system-level security. A correct device may perform precisely its authorized local function, while the interaction of authorized local functions violates a global integrity, availability or physical constraint.
+
+### 1.4. Not every security property is a property of one trace
+
+A single-trace invariant establishes that every admitted execution satisfies a predicate. Many integrity, authorization and bounded process properties can be expressed this way. Some confidentiality and information-flow questions require a different object: relationships among possible executions. Clarkson and Schneider introduced hyperproperties as properties of sets of traces, generalizing the ordinary trace-property framework.[^appendix-compositional-industrial-cybersecurity-hyperproperties] This distinction prevents a common oversimplification in industrial confidentiality arguments.
+
+Consider a purely mathematical example. Let $s$ be a bit to be protected, and let $r$ be an independent uniformly distributed bit. One observable is $o_1=r$ and a second is $o_2=r\oplus s$, with $\oplus$ denoting exclusive OR. Each marginal observable is uniform for either value of $s$:
+
+$$
+\Pr(o_i=0\mid s=0)=\Pr(o_i=0\mid s=1)=\tfrac12,
+\qquad i=1,2.
+$$ {#eq-appd-marginal}
+
+Nevertheless, jointly observing the pair determines $s$, because $o_1\oplus o_2=s$. Thus marginal independence, as expressed in @eq-appd-marginal, does not imply joint independence. This is not a proposed technique for accessing a plant; it is an algebraic counterexample to a class of confidentiality arguments. The real engineering lesson is that the information disclosed by correlated telemetry or multiple legitimately approved data services can differ from what each service discloses in isolation. Data governance needs to evaluate the relevant combined observation and any intentionally authorized disclosure.
+
+The same reasoning applies to properties that depend on the relationship between different executions, such as whether changes in protected internal variables can affect external observations outside the explicitly permitted information contract. The propositions proved for single-trace invariants below must not be interpreted as proofs of those relational properties unless their equivalently strong joint conditions are separately provided.
+
+## 2. Assume–guarantee reasoning for industrial equipment and services
+
+### 2.1. The technical contract of a subsystem
+
+A local security property is rarely unconditional. A protocol gateway might guarantee rejection of inadmissible objects provided that its policy is authentic and the request context is available. A controller might guarantee a bounded change of power provided that its measurements remain within the assumed accuracy and its safety-related conditions are satisfied. A recovery platform might guarantee restoration within a time objective provided that the required artifacts, credentials and execution resources are available.
+
+Represent a technical contract for subsystem $i$ by
+
+$$
+\mathcal C_i=(A_i,G_i),
+\qquad
+\mathcal T_i\cap A_i\subseteq G_i.
+$$ {#eq-appd-contract}
+
+Here $A_i$ is the set of local traces satisfying the declared assumptions and $G_i$ is the set satisfying the guarantee. The second relation in @eq-appd-contract says that the implementation meets the contract wherever its assumptions hold. No conclusion about behaviour outside $A_i$ is licensed by this relation. A commercial EPC contract may incorporate the technical contract and corresponding evidence duties, but the terms have different meanings: a legal obligation does not itself enforce the technical implication.
+
+An assurance-ready technical contract therefore needs more information than the logical pair. It identifies the component and baseline, abstract interface and observables, operating and maintenance modes, admitted action and disturbance classes, assumptions, guarantee, testable criteria, evidence, and the behaviour or explicit limitation when assumptions fail. @tbl-appd-contract-record gives the essential fields.
+
+| Contract field | Engineering meaning | Illustrative industrial content |
+|---|---|---|
+| Boundary and baseline | Identity and version of the modelled component or service | Gateway build, settings, dependencies and applicable environment |
+| Observables and units | Variables on which the contract is expressed | Request object, decision, committed state and correlated feedback |
+| Assumptions $A_i$ | Conditions required of other components or the environment | Valid time interval, authoritative policy, admitted load and identity service |
+| Guarantees $G_i$ | Behaviour promised under the assumptions | Bounded permitted semantics, defined outcomes and timing |
+| Exception/degraded contract | Behaviour when normal assumptions do not hold | Reject invalid or unavailable context, preserve defined local functions or apply agreed fallback |
+| Nonvacuity and realizability | Expected permitted operation must be feasible | Normal authorized transaction can complete under agreed conditions |
+| Evidence and abstraction | Why the implementation meets the stated guarantee | Configuration evidence, formal analysis, witnessed functional assessment |
+| Assumption provider | Party and mechanism establishing the premise | Owner service, EPC integration, OEM support, local process or external condition |
+| Applicability lifecycle | When the argument needs review | Firmware, identity, integration, policy, mode or threat-model change |
+
+: A proposed assurance-oriented subsystem technical contract. {#tbl-appd-contract-record}
+
+### 2.2. The closure condition
+
+Lift all local assumptions and guarantees to the global trace universe using the projection operators, denoting them $\widehat A_i$ and $\widehat G_i$. Let $\widehat A_E$ describe the accepted environmental assumptions. An integrated claim requires the actual admitted traces to satisfy the premises of the component guarantees:
+
+$$
+\mathcal T_\Sigma\subseteq\widehat A_E
+\cap K^\star\cap\bigcap_i\widehat A_i.
+$$ {#eq-appd-assumption-closure}
+
+If @eq-appd-projection holds, the local implications in @eq-appd-contract and the assumption closure in @eq-appd-assumption-closure establish that $\mathcal T_\Sigma\subseteq\bigcap_i\widehat G_i$. The remaining proof obligation is that the joint guarantees, composition relation and environmental conditions imply the plant target.
+
+$$
+\widehat A_E\cap K^\star\cap
+\bigcap_i\widehat G_i\subseteq P.
+$$ {#eq-appd-target-closure}
+
+**Proposition 2 — Sufficient assume–guarantee composition.** If the local component contracts are valid for the integrated projections, the environmental and component assumptions are established for the admitted traces, and @eq-appd-target-closure holds, then the integrated system satisfies $P$.
+
+**Proof.** By @eq-appd-assumption-closure and the local contract validity, each global trace belongs to every lifted guarantee. It also satisfies the environmental and composition constraints. By @eq-appd-target-closure, it belongs to $P$. $\square$
+
+The proof intentionally separates the obligation to establish all assumptions from the obligation to derive the system target. It is not enough to present a collection of implications. When an assumption remains undemonstrated, the correct conclusion is conditional assurance or an unresolved claim—not unconditional conformity and not necessarily proof of failure.
+
+@fig-appd-assume-guarantee visualizes the two assurance steps and the bilateral evidence needed to satisfy them.
+
+```{mermaid}
+%%| label: fig-appd-assume-guarantee
+%%| fig-cap: "Assume–guarantee composition requires both discharge of component assumptions and a separate argument that the joint guarantees imply the plant proposition."
+%%| fig-alt: "Environmental premises, interface constraints, and subsystem evidence feed assumption closure. A successful closure supports local guarantees, which feed the system-level argument. Unfulfilled assumptions or insufficient joint implications return open obligations."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    E[Environmental premises] --> D(Discharge assumptions)
+    K[Interface and composition constraints] --> D
+    L[(Subsystem evidence and contracts)] --> D
+    D --> Q{All required assumptions established?}
+    Q -->|Yes| G[Applicable local guarantees]
+    Q -->|No or unclear| U[Unresolved conditional claim]
+    G --> C(Evaluate joint guarantees)
+    K -.->|constrains| C
+    P[Target system property] -.->|criterion| C
+    C --> T{Target implied within model?}
+    T -->|Yes| S[Composed security proposition]
+    T -->|No or unclear| U
+    U --> R(Obtain evidence or revise design)
+    R --> D
+```
+
+### 2.3. A constructive rule for acyclic assumption discharge
+
+The previous proposition is sufficient but can appear operationally unhelpful if the system traces are not already known. A useful special case is where guarantees can be established in a dependency order. Let the components be indexed in an order such that, for every $i$,
+
+$$
+\widehat A_E\cap K^\star\cap
+\bigcap_{j<i}\widehat G_j
+\subseteq\widehat A_i.
+$$ {#eq-appd-acyclic}
+
+Here any empty intersection for $i=1$ denotes the global trace universe. Assume that the environment and composition constraints hold for all admitted traces and the local contracts are valid under projection.
+
+**Proposition 3 — Ordered discharge.** Under @eq-appd-acyclic, all the local guarantees hold for the admitted system traces.
+
+**Proof.** For $i=1$, the environment and composition constraints imply the first component assumption, permitting use of its contract. Suppose the guarantees of components $1,\ldots,i-1$ hold. The ordered inclusion then establishes $\widehat A_i$, and the local contract establishes $\widehat G_i$. Induction yields the result for all $i$. $\square$
+
+This rule can be applied to a dependency directed acyclic graph by choosing a topological ordering. The graph must represent the actual proof dependencies, not simply information flow. A component may receive data from another component without depending on its correctness, if the receiving component establishes the relevant predicate independently. Conversely, a local guarantee may depend on a service not depicted in the data flow, such as a trusted clock, protected configuration or authorization process.
+
+A dependency order is a sufficient proof technique, not a requirement that every engineering architecture be physically acyclic. Control systems are inherently feedback systems, and bidirectional communications can be entirely legitimate. A cyclic architecture simply requires a different, sound treatment of the assumptions that interact across the cycle.
+
+### 2.4. Circular guarantees and the danger of vacuity
+
+Consider two statements: component 1 guarantees $G_1$ if $G_2$ holds, while component 2 guarantees $G_2$ if $G_1$ holds. The Boolean formula
+
+$$
+(G_2\Rightarrow G_1)\land(G_1\Rightarrow G_2)
+$$ {#eq-appd-circular}
+
+is true both when the propositions are true and when both are false. Consequently, @eq-appd-circular does not establish either guarantee. In an EPC review, circular responsibility can conceal an analogous defect: one supplier assumes the validity of the information produced by another, while the other assumes that the recipient checks its validity, and no part of the composed argument establishes the required validity predicate.
+
+A related defect occurs when the assumptions are mutually inconsistent, so that no meaningful operation could satisfy them simultaneously. For example, two interface specifications may assign incompatible preconditions to starting a service. Even if each implication is formally valid, the joint service can be unavailable. A useful design must establish feasibility under an explicitly admitted environment and, where required, demonstrate progress for legitimate requests. The existence of a single successful trace does not establish that all legitimate requests are served; availability needs a separate quantified—or otherwise well-defined—service obligation.
+
+@fig-appd-circular shows the difference between merely exchanging circular promises and introducing an independently established initial condition and preserved invariant.
+
+```{mermaid}
+%%| label: fig-appd-circular
+%%| fig-cap: "Cyclic architectural dependencies can be valid, but circular implications alone do not establish security; an inductive or otherwise sound joint argument is required."
+%%| fig-alt: "One branch shows two unresolved guarantee dependencies forming a cycle. The other shows a jointly verified initial condition and transition preservation establishing an invariant across component interactions."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    subgraph A["Unsupported circular inference"]
+        A1[Guarantee G1] -.->|assumes| A2[Guarantee G2]
+        A2 -.->|assumes| A1
+    end
+    subgraph B["Joint invariant argument"]
+        I[Verified initial state] --> J(Evaluate invariant)
+        T[Admitted joint transitions] -.->|preservation condition| J
+        J --> C{Initial and transition obligations met?}
+        C -->|Yes| G[Invariant over admitted executions]
+        C -->|No or unclear| R[Open composition obligation]
+    end
+```
+
+The following section develops an explicit induction rule that may be used for interacting control systems. The point is not to prohibit feedback; it is to prevent a circular description from being mistaken for evidence.
+
+
+## 3. Establishing plant invariants across interacting subsystems
+
+### 3.1. From local state to a global transition system
+
+Use a transition system $(X,X_0,R_M)$, where $X$ is the global abstract state space, $X_0\subseteq X$ the admitted initial states, and $R_M\subseteq X\times X$ the transitions admitted by the composition and the threat/disturbance model $M$. The variables in $X$ should be sufficient to distinguish states relevant to the property. They may include control-mode information, authority assignments, commanded and measured process values, pending requests, time and status of shared services. The representation can be discrete, hybrid or continuous according to the particular claim; the discrete abstraction here is used for logical reachability.
+
+A global transition can be a local update, a synchronized interaction, an environmental change or an admitted adverse action. An abstraction that models local program transitions but excludes significant concurrent interactions cannot establish a property of the real concurrent installation unless that omission is justified.
+
+Let $I:X\to\{\mathrm{true},\mathrm{false}\}$ be a candidate inductive invariant. The classic initialisation and preservation conditions are
+
+$$
+\begin{aligned}
+&\forall x\in X_0:\ I(x),\\
+&\forall (x,x')\in R_M:\ I(x)\Rightarrow I(x').
+\end{aligned}
+$$ {#eq-appd-induction}
+
+If the target predicate is $P:X\to\{\mathrm{true},\mathrm{false}\}$, additionally require $I(x)\Rightarrow P(x)$ for every $x$ in the model. This is the standard form of an invariant argument; safety and liveness have long been formalized in terms of execution properties, notably by Alpern and Schneider.[^appendix-compositional-industrial-cybersecurity-liveness]
+
+**Proposition 4 — Inductive composition.** If the above conditions hold, every state reachable from $X_0$ by a finite sequence of admitted transitions satisfies $P$.
+
+**Proof.** The base case follows from initialisation. Suppose a state reached after $k$ transitions satisfies $I$. Preservation establishes $I$ after the next transition; induction establishes $I$ for every finite reachable prefix. Since $I$ implies $P$, all reachable states satisfy $P$. $\square$
+
+The result is useful because @eq-appd-induction can be decomposed by transition type. Write $R_M=\bigcup_\ell R_\ell$, where each $R_\ell$ represents one relevant class of transitions. Proving invariant preservation for every class proves preservation for their union. It remains necessary to show that the transition classes are collectively exhaustive relative to the admitted model.
+
+The invariant may contain auxiliary relations that are stronger than the immediate target predicate. For a plant-level protected configuration invariant, an auxiliary relation might assert that every committed engineering change is associated with a separate authorized transition and a consistent baseline. For a power envelope, the auxiliary relation may track allocation budgets, version coherence and constraints on eligible states. For a physical protection objective, a sound abstraction may need additional bounds on process dynamics. A proof that assumes ideal instantaneous execution would not establish a time-bounded real-world property without corresponding timing and physical premises.
+
+@fig-appd-inductive represents the transition decomposition. The verification concerns declared behaviours and their compatibility, not procedures for disrupting an installation.
+
+```{mermaid}
+%%| label: fig-appd-inductive
+%%| fig-cap: "A global invariant can be proved by initialisation and preservation over every admitted transition class, including interactions and disturbance modes."
+%%| fig-alt: "The global invariant is checked against initial states and several transition families: runtime actions, engineering changes, environmental changes, shared-service disturbances and recovery transitions. All preservation obligations must hold before the target property follows."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    I[Candidate joint invariant] --> V(Review initialisation and preservation)
+    X[Admitted initial states] -.->|base obligation| V
+    R1[Runtime and interface transitions] -.->|preservation| V
+    R2[Engineering and maintenance changes] -.->|preservation| V
+    R3[Environment and shared-service disturbances] -.->|preservation| V
+    R4[Degradation and recovery transitions] -.->|preservation| V
+    V --> D{Every admitted class covered and preserved?}
+    D -->|Yes| P[Model-relative system property]
+    D -->|No or unclear| O[Refine model or implementation]
+    O --> I
+```
+
+### 3.2. Non-interference of local invariants
+
+A frequent simplification in component verification is to establish that each component preserves its own predicate $I_i$ when taking one of its own local transitions. This is insufficient when other components affect variables or premises upon which $I_i$ depends.
+
+For a proposed joint invariant $I=J\land\bigwedge_i I_i$, let $J$ denote the cross-component relations. For preservation under each transition class $R_\ell$, require
+
+$$
+\forall (x,x')\in R_\ell:
+I(x)\Rightarrow
+\left[J(x')\land\bigwedge_i I_i(x')\right].
+$$ {#eq-appd-cross-preservation}
+
+The dependence on the entire joint precondition is intentional. A local action may preserve the local predicate only because another component maintains a supporting invariant, and it may alter that component's premise indirectly. A properly designed interface can make many cross-component checks trivial by ensuring that the action does not affect the relevant state or that the affected state is transformed within an admitted contract. However, the claim of non-interference must itself be established.
+
+For example, the configuration integrity of a PCS need not be affected by ordinary active-power dispatch if the data contract and actual control implementation constrain dispatch to the designated runtime variables and preserve the independently governed engineering baseline. If a normal operational transition can legitimately trigger an authorized automatic mode change, then the invariant must distinguish that mode change from an engineering configuration change. @eq-appd-cross-preservation supplies the reasoning structure without prescribing a specific implementation.
+
+### 3.3. Service progress, resource budgets and the inadequacy of fail-closed reasoning alone
+
+Inductive invariants are principally suited to preservation properties. A plant can maintain a prohibition against unauthorized commands by rejecting every command, including authorized ones; such an implementation would satisfy a narrowly stated prohibition while failing the required operational purpose. A usable assurance case therefore requires positive service claims.
+
+Let $\operatorname{Eligible}(r,t)$ mean that a request $r$ at time $t$ satisfies the declared environmental, authorization and operational conditions and is eligible for the promised service. An illustrative bounded response proposition has the form
+
+$$
+\forall r,t:\ 
+\operatorname{Eligible}(r,t)
+\Rightarrow
+\exists t'\in[t,t+\Delta]:
+\operatorname{Outcome}(r,t').
+$$ {#eq-appd-response}
+
+The outcome must be defined precisely: the controlled action might be executed and confirmed; an authorized refusal or deferment may be acceptable under a documented conflict or state condition, but must not be counted as successful execution when execution is the contracted function. @eq-appd-response also needs assumptions concerning scheduling, service availability, load, communication and clocks. Without those assumptions, an unconditional bounded progress claim may be unrealizable.
+
+For a serial path in which delays are independently bounded for the same operating model, a deterministic upper bound is the sum of the individual delay bounds. If the interface contract supplies bounds $\delta_i$ for each of $m$ sequential processing and transport stages, and $\delta_{\mathrm{other}}$ is a bound on all relevant additional delays not included in the individual terms, then
+
+$$
+\Delta_{\mathrm{path}}\le
+\sum_{i=1}^{m}\delta_i+\delta_{\mathrm{other}}.
+$$ {#eq-appd-latency}
+
+The validity of @eq-appd-latency depends on the stages being defined over compatible clocks, endpoint events and workload conditions, and on the additional-delay term covering omitted dependencies. The equation is not a license to add vendor-advertised average latencies or to assume latency bounds under uncontrolled load. The actual path can contain parallel activities, scheduling dependencies, retransmissions and competing traffic; these must be represented by an appropriate end-to-end timing model.
+
+A basic resource-budget example illuminates the problem. Suppose two individually acceptable streams share a resource with sustained service capacity $R$ in compatible units per second; let arrival rates be $\rho_1$ and $\rho_2$. In a simplified constant-rate fluid model, neglecting other traffic and initial backlog, backlog increases by $(\rho_1+\rho_2-R)t$ over an interval of duration $t$ when the aggregate rate exceeds service capacity. Each stream may have $\rho_i<R$ while their sum exceeds $R$. Therefore local conformance to a per-stream ceiling does not establish stability of the shared resource. Even $\sum_i\rho_i<R$ is only a sustained-load premise; bursts, scheduling, priority, worst-case queueing and reserved processing resources may determine the latency of a critical function. The Owner should specify functional timing and demand envelopes; the EPC should allocate and validate the joint resource budgets, including monitoring and security overhead.
+
+@tbl-appd-property-types separates the kinds of compositional objectives and their proof obligations.
+
+| Property type | Example | Needed combination argument |
+|---|---|---|
+| Local trace invariant | Controller cannot accept an undefined command object | Local enforcement and valid configuration assumptions |
+| Global trace invariant | Dispatch cannot authorize protected engineering changes across the plant | Joint authority relation and preservation over all admitted action classes |
+| Aggregate physical invariant | Plant power stays within stipulated envelope | Coupled dynamics, resource allocation, measurement and transition preservation |
+| Bounded service progress | Eligible request receives a defined outcome within agreed time | Compatibility, workload, scheduling, timing, available resources and end-to-end acceptance |
+| Relational confidentiality | Combined observations reveal only permitted information | Joint information-flow or disclosure model, not isolated single-trace checks |
+| Resilience property | A function remains available after stipulated disturbances or recovers within bounds | Disturbance scope, dependency composition, degraded modes and functional evidence |
+
+: Distinct classes of system-level security and resilience proposition; each has a different compositional proof obligation. {#tbl-appd-property-types}
+
+### 3.4. Refinement, replacement and the direction of obligations
+
+Contract-based design also clarifies when a component can be replaced without weakening an established argument. Suppose a reference component supplies a contract $(A,G)$ and a candidate supplies $(A',G')$ on the same properly mapped abstract interface. One strong sufficient replacement condition is
+
+$$
+A\subseteq A'
+\quad\land\quad
+G'\cap A\subseteq G.
+$$ {#eq-appd-refinement}
+
+The candidate promises to operate under at least the environments previously admitted, and its guarantee in those original environments implies the required guarantee. If candidate behaviour satisfies its contract and the actual environment belongs to $A$, then it belongs to $A'$ and satisfies $G'$, hence $G$.
+
+@eq-appd-refinement is a sufficient relation under a common trace semantics and an established mapping; it is not a universal definition of refinement for every contract theory. Interface visibility, timing semantics, initialisation, progress, supporting dependencies and the preservation of other joint constraints must also be addressed. Merely making a local guarantee stronger may not preserve every global property, especially if a change removes permitted behaviour or affects a relational property. In particular, a component that rejects all inputs may meet a prohibition but fail the original functional response guarantee.
+
+An EPC can use the relation when proposing alternatives to an Owner specification: identify the old assumptions and guarantees, demonstrate that the new arrangement covers the required environment, and reconcile the joint composition constraints, including any newly introduced dependencies. This creates a technical basis for accepting alternative design choices without pretending that change is neutral by definition.
+
+## 4. Dependency, authority and propagation
+
+### 4.1. The plant is a multilayer dependency system
+
+The network topology is one representation of the plant, but security and resilience also depend on identity and administrative authority, power and environment, time, information semantics, software and firmware, storage and recovery, organizational control and physical coupling. A single graph that conflates all these relationships into undifferentiated connectivity can produce misleading conclusions.
+
+Use a typed directed graph $D=(V,\mathcal E,\lambda)$, where $V$ contains the chosen components, functions and supporting services, $\mathcal E$ contains the relevant ordered relationships, and $\lambda$ labels each relationship by its meaning and mode. For availability, a dependency edge $u\to v$ can mean that the service furnished by $v$ requires $u$ under specified conditions. For authority, an edge may mean that $u$ can legitimately administer or influence a defined operation of $v$. For information, it denotes a particular permitted data transfer. The direction must have a consistent interpretation within each relation type, and conditional dependencies must identify their conditions.
+
+A graph becomes an engineering model only after the semantics of its edges and vertices are stated. An edge representing necessary power is different from an edge representing an optional telemetry export. A shared identity service may be necessary for a new remote session while existing local control is designed to continue during temporary identity-service unavailability. The availability dependency is therefore mode- and function-specific, not an unconditional relationship between whole devices.
+
+@fig-appd-multilayer relates several types of dependency to the same plant function.
+
+```{mermaid}
+%%| label: fig-appd-multilayer
+%%| fig-cap: "Communication, authority, resource and environmental relationships are distinct dependency layers. Their effects must be interpreted for the same function and operating mode."
+%%| fig-alt: "Dispatch data reaches a gateway and controller; administrative authority, time, power, software baseline and recovery services constrain their behavior. The process and feedback define the function being assessed."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    EMS[External dispatch service] -->|requests| G[Plant gateway]
+    G -->|permitted objects| C[Controller]
+    C -->|control| P[Physical process]
+    P -->|measurement| C
+    I[Identity and access governance] -.->|authority| G
+    I -.->|authority where allocated| C
+    H[Approved engineering baseline] -.->|configuration| C
+    T[Time reference] -.->|timing premise| G
+    W[Power and environmental services] -.->|resource| C
+    R[Recovery services] -.->|restoration| C
+    C --> O[Functional observable]
+    P --> O
+```
+
+### 4.2. Propagation as a monotone closure under a declared disturbance abstraction
+
+A useful defensive abstraction is to consider the effects of specified loss or untrustworthiness of services. Let $S\subseteq V$ denote the set directly affected by a stipulated disturbance. For every $v\in V$, let $h_v:2^V\to\{0,1\}$ be an explicitly defined monotone predicate indicating that the adverse status of a set of services implies the adverse status of $v$ in the selected abstraction. Monotonicity means that if $F\subseteq F'$, then $h_v(F)\le h_v(F')$. The adverse status must be defined separately for availability, integrity, or another relevant property; a loss of availability does not automatically imply a loss of integrity.
+
+For this abstraction, construct the sequence
+
+$$
+F_0=S,\qquad
+F_{k+1}=F_k\cup\{v\in V:h_v(F_k)=1\}.
+$$ {#eq-appd-propagation}
+
+**Proposition 5 — Least closed disturbed set.** For finite $V$, the sequence in @eq-appd-propagation stabilizes at a set $F^\star$ that contains $S$ and is closed under the propagation predicates. It is the least such closed set containing $S$.
+
+**Proof.** Each step retains all previous elements, so the sequence is ascending in the finite Boolean lattice on $V$. If it has not stabilized, at least one new vertex is added. Stabilization therefore occurs after at most $|V|-|S|$ strict expansions. At the fixed point, every vertex whose predicate is true is already included. Let $Q$ be any closed set containing $S$. By induction, $F_0\subseteq Q$; if $F_k\subseteq Q$, monotonicity and closure imply that all newly added vertices are in $Q$. Hence $F^\star\subseteq Q$. $\square$
+
+The proposition establishes a property of the abstraction. It does not show that the real plant will experience all the modelled consequences, or that its actual disturbed services are limited to $F^\star$. For an upper bound on adverse reach, the propagation predicates and initial disturbance set must conservatively cover the relevant causal behaviours, including dependencies not represented by direct network edges. The monotone closure is inappropriate for modelling recovery or dynamic reconfiguration directly because those processes can remove adverse states; a temporal model is then required. It can still be useful as an assessment of which functions must be treated conservatively under a defined loss scenario.
+
+A simple availability instance distinguishes a mandatory set $M_v$ of services from groups of alternatives $B_{v,j}$, where every group must supply at least one usable member. Then a possible local adverse predicate is
+
+$$
+h_v(F)=
+\mathbf 1\{M_v\cap F\ne\varnothing\}
+\ \lor\
+\bigvee_j\mathbf 1\{B_{v,j}\subseteq F\}.
+$$ {#eq-appd-dependency-logic}
+
+@eq-appd-dependency-logic treats mandatory services as an AND of healthy requirements and alternatives as OR groups of healthy providers. These are assumptions about availability architecture, not statistical independence. For example, two redundant services may share a required resource modelled separately; their availability is then correlated through that resource. More complex behaviour, such as a minimum capacity among a pool, a verified switchover condition or required response time, needs corresponding predicates or state variables. A circular service dependency also requires a feasible initialization and operating model; a least adverse-set calculation alone does not establish that the system can start or continue.
+
+### 4.3. Authority mediation and semantic effect
+
+An authority graph must be interpreted differently from an availability graph. Its edges represent the ability of a principal, service or bounded role to effect a class of transitions. A reachable path through the authority relation indicates a possible influence under the abstraction, not automatically a security violation. The actual transitions may be constrained by authorization, scope, permitted semantics and independent process limits.
+
+For a protected property $P$ and admitted change class $a$, define a relevant set of interfaces and enforcement mechanisms whose verified predicates constrain the effects of $a$. A composition argument should establish that any admitted transition capable of altering the protected state is covered by the appropriate enforcement, or is an explicitly permitted local transition that preserves the required invariant. A graph cut condition, as introduced in Appendix C, provides a structural obligation; it does not prove that the selected enforcement mechanisms behave correctly.
+
+The distinction also applies to a shared administrative service. Centralized identity may improve governance and auditability; it may create a shared authority domain that is relevant to particular invariants. Separately named accounts or zones do not establish independent administrative control when the same trusted root can legitimately change the protected policy. On the other hand, separate administration is not intrinsically sufficient if common organizational, update or physical dependencies remain. The required independence is relative to the disturbance or authority class against which the property is claimed.
+
+The defensive review should identify, for every protected function, which effects are possible under each legitimate role and mode, which policies constrain them, which services the constraints depend on, and how they are verified. The aim is to design authenticated, authorized and bounded action—not to rely on the inability of an external actor to understand the architecture.
+
+### 4.4. Robustness under expansion of the adversary model
+
+Let $M_0$ be a historical threat/disturbance model and $M_1$ a revised model. If the revised model admits every transition of the historical model and potentially additional ones, then $R_{M_0}\subseteq R_{M_1}$. This inclusion is a substantive modelling premise; it may not hold directly if the architecture or state abstraction is changed. If the state space and initial conditions are unchanged, the corresponding reachable sets satisfy
+
+$$
+\operatorname{Reach}(X_0,R_{M_0})
+\subseteq
+\operatorname{Reach}(X_0,R_{M_1}).
+$$ {#eq-appd-reachability}
+
+**Proposition 6 — Monotonicity of invariant obligations.** A property established for all reachable states under $M_1$ is established for all reachable states under $M_0$; the converse is not generally valid.
+
+**Proof.** Each finite path under $R_{M_0}$ is also a path under $R_{M_1}$, establishing @eq-appd-reachability. The property inclusion follows immediately. A property of the smaller set need not hold on newly admitted reachable states. $\square$
+
+The compositional problem under AI-assisted threats is therefore to identify the additional *modelled* transitions and altered assumptions and show that the invariant is preserved over them. It is not necessary to discard a sound argument merely because the environment has changed if the original argument already covers the relevant action classes. Nor does an agent's availability, by itself, establish that a specific additional transition is physically or logically feasible. The analysis must distinguish assistance in acquiring knowledge, authorized and unauthorized action capability, access and trust conditions, and the physical constraints of the plant.
+
+For a composition proof, changed assumptions matter as much as added transitions. A supplier's guarantee may be conditioned on a workload limit, a bounded class of input sequences or an assumed absence of coordinated disturbances. If the new risk model includes a broader workload or coordination class, re-evaluate the guarantee or enforce the old assumption through independent resource and authority controls. The latter is a key design strategy: transform a premise about what adverse actors are unlikely to do into a verified constraint on what the system admits.
+
+@fig-appd-threat-refinement shows this relationship between model change and engineering response.
+
+```{mermaid}
+%%| label: fig-appd-threat-refinement
+%%| fig-cap: "A revised threat model reopens exactly those composition obligations that rely on changed assumptions or newly admitted behaviour; independent enforcement can preserve the required abstraction."
+%%| fig-alt: "The old model and guarantee record feed a change assessment. Changed assumptions and new transition classes feed re-evaluation of local guarantees, interfaces and system invariant. Supported claims persist; unresolved obligations lead to redesign or a new explicit disposition."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    A[(Existing contracts and invariant argument)] --> R(Assess model change)
+    M[Revised adversary and disturbance model] --> R
+    R --> D{Materially affected premise or transition?}
+    D -->|No, with rationale| P[Existing argument remains applicable]
+    D -->|Yes or unclear| V(Re-evaluate guarantees and composition)
+    V --> Q{Invariant preserved and premises discharged?}
+    Q -->|Yes| S[Renewed bounded assurance]
+    Q -->|No or unclear| C(Strengthen enforcement or revise design)
+    C --> V
+    Q -->|If permitted| X[Separate residual-risk disposition]
+```
+
+
+## 5. Worked system composition: a hypothetical 90 MW BESS
+
+### 5.1. System of interest and compositional obligations
+
+Consider the hypothetical 90 MW BESS introduced in Appendix A, comprising six nominal 15 MW physical battery/PCS cells, an on-site plant management system (PMS), plant control and local cell control, SCADA, an external energy management or dispatch interface, a separately demarcated transmission system operator (TSO) function, maintenance services and supporting infrastructure. The power values are illustrative design parameters, not a description of a specific project or supplier. All numerical service requirements in the following examples are hypothetical. In particular, actual grid-code, protection, dispatch hierarchy, converter, battery, thermal, ramp-rate and other requirements must be defined for the real installation.
+
+Assume that the parties identify four plant-level propositions of particular consequence:
+
+- **P1 — Authority separation.** Commercial dispatch must not entail an authority to modify protected engineering configuration; the explicitly allocated TSO, protection and operating authority must be respected.
+- **P2 — Physical and semantic integrity.** Accepted dispatch and allocation must maintain the applicable plant-level operating constraints and produce the stipulated correlated outcome.
+- **P3 — Functional containment.** The defined essential functions must remain available, or enter an approved degraded state, following the stipulated classes of disturbance.
+- **P4 — Trustworthy recovery.** Recovery must restore the relevant functions and configuration to an approved, verified state within the defined objectives.
+
+These statements are deliberately different. P1 can hold while P2 is violated by an incorrect aggregation of locally authorized values; P1 and P2 can hold while a common failure removes external command availability; backup integrity can be maintained while recovery is too slow. The composition argument should not collapse them into a single "cybersecurity compliant" outcome.
+
+@fig-appd-bess-system identifies a schematic set of logical components for the proof. The actual component allocation may be implemented using different apparatus and designs, provided their guarantees and dependencies are established. The dotted edges refer to dependencies and constraints, not physical network connections; the diagram is not a site drawing.
+
+```{mermaid}
+%%| label: fig-appd-bess-system
+%%| fig-cap: "The BESS composition model distinguishes external dispatch, designated TSO authority, protected engineering change, plant arbitration, cell functions and their shared support."
+%%| fig-alt: "An EMS sends bounded requests through a gateway to plant arbitration; TSO requests enter through a separately specified interface. The controller allocates to cell control and the physical process, while engineering changes enter through controlled change. Protection, identity, time, recovery and observation are distinct relationships."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    EMS[External EMS or dispatch actor] --> G[Dispatch gateway]
+    G --> AR(Authorize and arbitrate)
+    TSO[Designated TSO interface] --> AR
+    AR --> B(Allocate plant request)
+    B --> C[Cell control functions]
+    C --> P[Battery and PCS cells]
+    P -->|Measured state| C
+    C -->|Status and feedback| AR
+    PRO[Independent process protections] -.->|constrain| C
+    PRO -.->|constrain| P
+    ENG[Authorized engineering role] --> CH(Controlled change)
+    CH -->|Approved configuration| C
+    CH -->|Approved configuration| AR
+    ID[Governed identity and administration] -.->|conditions| G
+    ID -.->|conditions| CH
+    ENV[Time, power and shared infrastructure] -.->|defined dependencies| AR
+    ENV -.->|defined dependencies| C
+    C --> O[(Audit and functional records)]
+    AR --> O
+    REC[Verified recovery capability] -.->|supports| C
+    REC -.->|supports| AR
+```
+
+### 5.2. The technical contract matrix
+
+@tbl-appd-bess-contracts provides example assume–guarantee obligations for the major functions. The guarantees are deliberately conditional and, for practical procurement, would be refined into precise objects, states, intervals and acceptance observables. A supplier's contribution may be demonstrated using the applicable combination of configuration evidence, verified design, analysis and controlled testing. Each assumption must be furnished by a contractual party or explicitly identified as environmental and accepted by the proper risk authority.
+
+| ID and component | Relevant assumption | Requested guarantee | Composition/evidence obligation |
+|---|---|---|---|
+| K01 — External EMS/dispatch interface | Approved identity, semantic data contract, response and time conventions | Only agreed requests are issued; invalid/outdated statuses handled as specified | Owner/third-party service evidence, interface specification and equivalence at demarcation |
+| K02 — Plant-side gateway | Governed policy, trustworthy context within declared bounds, defined demand envelope | Admitted objects, identity, direction, semantics and rate are constrained; refusal/deferment is defined | Actual enforcement and integration evidence, including normal and exceptional modes |
+| K03 — TSO interface | Agreed grid-related requirements, signal semantics and availability assumptions | Designated TSO authority and feedback provided at stipulated demarcation | Separate interface scope, priority and relevant grid/protection requirements |
+| K04 — Plant arbitration | Relevant authenticated inputs and trustworthy plant state within their declared quality bounds | Only an admissible source/priority/state combination can commit an operating request | Complete authority relation, conflict and mode handling, consistency of feedback |
+| K05 — Resource allocation | Valid plant permissible envelope, available cell state and common allocation epoch | Cell allocations jointly respect the applicable plant constraints | Global budget, transition consistency, dynamic/measurement assumptions |
+| K06 — Cell controller and PCS | Valid local envelope, allocation contract, battery state and safe operating conditions | Local action stays within its authorized allocation and process limits or follows defined fallback | Local enforcement, saturation, mode transitions and relevant control behaviour |
+| K07 — BMS and protection | Specified sensors, environmental and electrical premises, independent protection conditions | Stipulated protective function operates or transitions as required | Coordinated safety/OT argument; independence and reaction requirements separately established |
+| K08 — Engineering change | Separately authorized role, approved release and change procedure | Protected baseline changes only through admitted engineering transitions | Authority and approval lifecycle, trustworthy reference baseline and actual state verification |
+| K09 — Identity, network and management | Scoped architecture, approved dependencies and workload | Defined authority, transfer and continuity constraints for supported services | Actual paths, shared roots, exceptions, failure behaviour and assurance of administration |
+| K10 — Observation and recovery | Trustworthy observations, artifacts, prerequisites and authorized restoration | Defined events observed and relevant functions restored and verified within stipulated conditions | Time source, integrity, coverage, recovery dependencies and representative functional tests |
+
+: Illustrative subsystem contracts for four plant-wide BESS propositions; the IDs are proposed engineering identifiers, not IEC requirement identifiers. {#tbl-appd-bess-contracts}
+
+One may read K01 as an assumption that the remote EMS will behave correctly. For the integrity proposition P1, that assumption is generally too strong unless its trust rationale is explicitly accepted: the plant-side control may need to maintain authority separation even when the external actor does not conform to the intended request policy, within the admitted threat model. The proper decomposition distinguishes the environmental contract used for normal service progress from the guarantee required under admissible adverse or malformed conditions. Otherwise, each supplier may be correct within its own domain while the integrated plant has no defined behaviour in the precise case of concern.
+
+The same applies to the data contract. Direction, object identifier, engineering unit, sign, range, origin, quality, validity interval, ordering, permitted authority, response semantics and treatment of unavailability must compose. Matching an interface protocol does not establish that the receiver can interpret all the values the sender may legitimately supply. A set of permitted messages should be compatible with the receiving component's preconditions; the receiver should define how out-of-contract messages affect the positive service and protective guarantees. The receiving behaviour must not depend solely on the sender's promise where the threat model admits sender-side malfunction or untrustworthiness.
+
+### 5.3. Composing authority separation
+
+Let $\pi_{\mathrm{eng}}(x)$ denote the projection of global state $x$ onto designated protected engineering objects. These may include the protected configuration and policy variables identified by the real project, excluding ordinary runtime variables and legitimate automatic protection actions. Let $\mathsf{EngAuth}(x,a,x')$ denote the predicate that a transition $a$ from $x$ to $x'$ is a separately authorized engineering transition under the defined approval and enforcement model.
+
+The plant-level target for P1 can be represented as
+
+$$
+\forall(x,a,x')\in R_M^{a}:\quad
+\neg\mathsf{EngAuth}(x,a,x')
+\Rightarrow
+\pi_{\mathrm{eng}}(x')=\pi_{\mathrm{eng}}(x),
+$$ {#eq-appd-engineering}
+
+where $R_M^a$ is the admitted action-labelled transition relation. The formula is a transition property, not the assertion that the engineering configuration never changes. It permits legitimate authorized engineering transitions, and it does not prevent stipulated automatic protective behaviour on other variables. The definition of $\mathsf{EngAuth}$ is material: it must identify the independent authorization condition and not simply label any configuration change "authorized" retrospectively.
+
+A sufficient argument for @eq-appd-engineering involves four composition obligations. First, all relevant action classes and state projections must be identified, including engineering, normal runtime, local maintenance and recovery within the agreed model. Second, K02–K06 must preserve the protected configuration for admitted runtime actions. Third, K08–K10 and the actual administration model must ensure that changes interpreted as authorized correspond to the defined authority predicate. Fourth, the shared dependencies involved in those obligations must either remain within their demonstrated trust and integrity assumptions, or have a defined response when they do not.
+
+For illustration, @tbl-appd-authority-proof records proof decomposition rather than a list of products. A requirement concerning the integrity of protective settings may demand a different and more stringent evidence treatment than an ordinary configuration setting; the actual scope must reflect the responsible protection engineering analysis.
+
+| Transition or relationship | Local proof obligation | Joint proof obligation | Evidence and responsible interface |
+|---|---|---|---|
+| External commercial request | Gateway and controller constrain admitted runtime operation | Dispatch authority does not include engineering authorization | Owner data contract; EPC implemented object/role policy and approved functional evidence |
+| TSO or local operating request | Designated authority and mode handled as specified | Arbitration respects the agreed authority hierarchy and protects engineering state | Applicable interface and operating priority; integration evidence |
+| Automatic protection or state transition | Local safety function operates as specified | Protected engineering projection excludes legitimate dynamic changes while preserving configuration integrity | Protection and automation engineers' jointly agreed model and verification |
+| Approved engineering change | Separate approval and controlled commit | Configuration state and authority decision are consistent throughout the relevant scope | EPC/OEM engineering evidence, Owner access and change policy |
+| Recovery | Restored artifact and resulting state satisfy approved criteria | Recovery does not silently introduce an unapproved engineering transition or inconsistent baseline | Recovery baseline, authorization, configuration reconciliation and function verification |
+| Shared identity or administrative services | Allocated service guarantee and scope | Relevant authority roots and assumptions are valid or independently contained | Dependency and ownership register, evidence for the declared authority boundaries |
+
+: Example decomposition of P1 into local and cross-component proof obligations. {#tbl-appd-authority-proof}
+
+The proof is not established by a data contract alone. The contract specifies the intended transition conditions; the architecture and evidence must establish them. Nor is the proof complete after demonstrating the absence of an engineering command in the normal EMS interface if the full authority model includes other relevant administrative relationships. The scope of the proposition and the scope of the evidence must coincide.
+
+### 5.4. Composing physical and semantic integrity
+
+For P2, consider a simplified discrete-time charging or discharging allocation in a fixed sign convention. Restrict this example to nonnegative discharge contributions. Let $p_i(k)$ denote the contribution of cell $i$ at sample $k$, $b_i(k)$ its active local budget and $P_{\mathrm{cap}}(k)$ the applicable aggregate cap. Suppose the simplified model uses an aggregate equal to the sum of the contributions and ignores auxiliary loads, losses, measurement and dynamics. The local and joint obligations are
+
+$$
+0\le p_i(k)\le b_i(k)\le c_i(k),
+\qquad
+\sum_{i=1}^{6}b_i(k)\le P_{\mathrm{cap}}(k),
+$$ {#eq-appd-allocation}
+
+where $c_i(k)$ denotes the admissible local capability at that sample. Under @eq-appd-allocation, $\sum_i p_i(k)\le P_{\mathrm{cap}}(k)$ follows by summation. The result illustrates an allocation contract: the cell controller need not know the entire plant allocation if it enforces its own budget, while the allocation function must establish the joint bound.
+
+The temporal qualification matters. Suppose the cell budgets are redistributed while the plant cap remains fixed. Meeting the aggregate budget constraint in the old allocation and in the new allocation does not establish it during inconsistent intermediate states. The operational invariant must concern the *effective simultaneously applicable* budgets and contributions, not merely two static tables. The engineering design must provide a sound transition protocol or independent aggregate constraint that preserves the necessary behaviour during updates, communication uncertainty and mode changes. It should define which budget is applicable, how version, time and authorization are determined, what is required before an allocation is treated as effective, and the agreed outcome if the required context cannot be established.
+
+A real BESS proposition must additionally account for physical constraints. Consider a plant-level upper bound in a sign convention where $P_{\mathrm{PoI}}=\sum_i p_i+\varepsilon$ and suppose $\varepsilon\le\varepsilon_{\max}$ has been justifiably established for the relevant state and horizon. A sufficient condition for $P_{\mathrm{PoI}}\le P_{\mathrm{cap}}$ is then
+
+$$
+\sum_i b_i\le P_{\mathrm{cap}}-\varepsilon_{\max},
+$$ {#eq-appd-margin}
+
+provided local contributions remain bounded by the budgets and the other model premises hold. @eq-appd-margin shows the role of a verified aggregation margin; it does not determine the correct value of that margin for a particular plant. Dynamic transients, observation delay, measurement error, control-cycle timing, charging/discharging sign, reactive-power limits, state-of-charge constraints and independent protective requirements need their own sound model. A static sum cannot establish those properties.
+
+The Owner's role is to specify required operating functions, authority, grid and commercial envelopes, and the observable quantities against which acceptance occurs. The EPC and automation suppliers must translate those requirements into valid local and shared contracts and demonstrate that actual arbitration, allocation and process control implement them under the agreed conditions. Both parties must review the relationship between the digital command and actual physical observable, because the acknowledgement of a command is not identical to the fulfillment of the resulting process objective.
+
+### 5.5. Composing functional containment in six cells
+
+A useful defensive analysis for P3 asks what *function* remains after a stipulated loss or disturbance—not how many pieces of equipment survive physically. Let $z_i(F)\in\{0,1\}$ indicate that cell $i$ can furnish its defined contribution under disturbance set $F$, and let $c_i=15$ MW represent the fixed hypothetical capacity of each cell in a simplified operating context. Define the residual nominal cellular capability
+
+$$
+Q(F)=\sum_{i=1}^{6}c_i z_i(F).
+$$ {#eq-appd-capacity}
+
+@eq-appd-capacity is not a guarantee of net grid export, energy duration, contractual service or availability of dispatch. It assumes that the other premises needed to use each surviving cell's contribution hold. State of charge, power constraints, auxiliary loads, common physical equipment and the necessary plant-wide functions must be treated separately. The measure is useful for comparing containment structures under an explicitly bounded disturbance class.
+
+Consider three hypothetical logical-service allocation schemes:
+
+1. One service cohort supports all six cells.
+2. Two distinct cohorts each support three cells.
+3. Three distinct cohorts each support two cells.
+
+A fourth limiting comparison assigns one independent cohort per cell. Assume, solely for this deterministic example, that a single cohort disturbance removes the functionality of all cells attached to that cohort and has no other effect. Assume also that the remaining cohorts can continue, and that plant-wide services, process constraints and interconnection remain available. A disturbance affecting one cohort then leaves respective nominal capacities of 0, 45, 60 and 75 MW. If a necessary common service is lost, the relevant service in all cells may instead be lost regardless of the cohort partition. If local autonomous operation is admitted during the common service outage, its remaining function must be defined and measured separately.
+
+This is not a probability calculation and does not imply that one cohort architecture is always superior. The number of independent groups, their practical dependencies, their maintainability, the operating procedure and the specific disturbance set determine whether the assumed containment is achievable. The examples simply expose the difference between group partitioning and a claim that the groups are independent. @fig-appd-containment shows the computed nominal residual capability as a function of the number of stipulated affected equal-sized cohorts, and the difference between a single-cohort disturbance and a common necessary-service loss.[^appendix-compositional-industrial-cybersecurity-cell-model]
+
+```{python}
+#| label: fig-appd-containment
+#| fig-cap: "Illustrative deterministic containment in a 90 MW, six-cell plant. Equal-sized cohort partitioning bounds the nominal cellular capability affected by one cohort disturbance only if the stated independence and common-service assumptions hold."
+#| fig-alt: "The left panel compares nominal capacities remaining after zero or more affected cohorts for architectures with one, two, three or six equal cohorts. The right panel shows remaining capacity after one cohort loss versus loss of a separately stipulated necessary common service."
+#| fig-align: center
+#| fig-width: 11.1
+#| fig-height: 6.05
+#| fig-dpi: 180
+#| echo: false
+import numpy as np
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+navy, teal, amber, slate, dark = "#254B76","#087F8C","#B65C20","#64748B","#172B4D"
+with plt.rc_context():
+    sns.set_theme(style="whitegrid",context="notebook",font="DejaVu Sans",
+        rc={"axes.spines.top":False,"axes.spines.right":False,"grid.color":"#E2E8F0",
+            "grid.linewidth":.7,"axes.labelcolor":"#334155","xtick.color":"#475569",
+            "ytick.color":"#475569","text.color":dark,"figure.facecolor":"white","axes.facecolor":"white"})
+    cohorts=[1,2,3,6]
+    capacity=90
+    fig,(a,b)=plt.subplots(1,2,figsize=(11.1,6.05),gridspec_kw={"width_ratios":[1.10,1]})
+    fig.subplots_adjust(left=.085,right=.96,top=.69,bottom=.22,wspace=.34)
+    fig.text(.085,.96,"CONTAINMENT  /  FUNCTIONAL DEPENDENCY",fontsize=9.5,weight="bold",color=teal)
+    fig.text(.085,.895,"Partitioning bounds loss only within its assumptions",fontsize=19,weight="bold")
+    fig.text(.085,.838,"Hypothetical six-cell BESS · 15 MW per cell · common services available except in the stated comparison",fontsize=10,color=slate)
+    for k,color,marker,ls in [(1,amber,"x","--"),(2,slate,"s",":"),(3,navy,"^","--"),(6,teal,"o","-")]:
+        j=np.arange(k+1)
+        remain=capacity*(1-j/k)
+        a.plot(j,remain,label=f"{k} cohort"+("s" if k>1 else ""),color=color,
+               lw=2,ls=ls,marker=marker,ms=6)
+    a.set(xlim=(-.2,6.2),ylim=(-5,96),xticks=range(7),yticks=np.arange(0,91,15),
+          xlabel="Number of affected cohorts",ylabel="Nominal cellular capability (MW)")
+    a.set_title("A  /  Conditional remaining capability",loc="left",weight="bold",fontsize=12,pad=12)
+    a.legend(frameon=True,facecolor="white",edgecolor="white",framealpha=1,
+             fontsize=9,loc="upper right")
+    y=np.arange(len(cohorts))
+    one=np.array([capacity-capacity/k for k in cohorts])
+    b.barh(y,one,color=teal,height=.48,label="One cohort unavailable")
+    b.scatter([0]*len(y),y,color=amber,marker="x",s=53,zorder=4,label="Necessary common service unavailable")
+    for i,v in enumerate(one):
+        b.text(v+2,i,f"{v:g} MW",va="center",fontsize=9)
+    b.set(yticks=y,yticklabels=[f"{k} cohort"+("s" if k>1 else "") for k in cohorts],
+          ylim=(3.6,-.6),xlim=(-4,95),xticks=[0,15,30,45,60,75,90],
+          xlabel="Nominal cellular capability (MW)")
+    b.set_title("B  /  Cohort loss vs. shared service loss",loc="left",weight="bold",fontsize=12,pad=12)
+    b.grid(axis="y",visible=False)
+    b.legend(fontsize=8,frameon=False,loc="upper right")
+    fig.text(.085,.085,"Method: equal groups; residual = 90 × (1 − affected groups / total groups) MW. Lines connect discrete scenarios as visual guides.",fontsize=8.6,color=slate)
+    fig.text(.085,.049,"No cross-cohort propagation assumed. Illustrative calculation, not probability, grid power or demonstrated independence.",fontsize=8.6,color=slate)
+    plt.show()
+```
+
+A useful system-level requirement would state the disturbance scope, minimum remaining function, maximum permitted interruption and authority state, along with the conditions under which operation may continue. For example, an illustrative minimum of 60 MW nominal capability after the stipulated loss of one administrative-service cohort is satisfied by the three-cohort and six-cohort examples under their stated premises, but not by the one- or two-cohort examples. The requirement fails for all four if the relevant disturbance also includes a necessary common service whose loss prevents the function. An Owner cannot reasonably interpret the single-cohort result as a guarantee against every shared disturbance; an EPC cannot use the availability of the unaffected cell hardware to claim the defined function is available without establishing the necessary common services or local degraded-mode behaviour.
+
+@fig-appd-cohorts demonstrates the architectural distinction between cohort services and remaining shared infrastructure.
+
+```{mermaid}
+%%| label: fig-appd-cohorts
+%%| fig-cap: "Cohort-level containment and plant-wide availability are different propositions. A remaining common service must be explicitly assessed for the affected function and operating mode."
+%%| fig-alt: "Three service cohorts support pairs of cells. A shared necessary service conditions a separate plant functional observable, and separately defined local degraded-mode capability is assessed under its own assumptions."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    subgraph A["Cohort A"]
+        A0[Cohort services] -.->|required in mode| A1[Cells 1 and 2]
+    end
+    subgraph B["Cohort B"]
+        B0[Cohort services] -.->|required in mode| B1[Cells 3 and 4]
+    end
+    subgraph C["Cohort C"]
+        C0[Cohort services] -.->|required in mode| C1[Cells 5 and 6]
+    end
+    A1 --> F(Aggregate eligible contributions)
+    B1 --> F
+    C1 --> F
+    S[Remaining necessary common services] -.->|condition| F
+    F --> O[Defined plant function]
+    D[Independent local operation premises] -.->|condition| L[Separate degraded-mode function]
+    A1 -.->|may support| L
+    B1 -.->|may support| L
+    C1 -.->|may support| L
+```
+
+Neither the schematic nor the calculation establishes an IEC security level. The containment requirement might be part of a particular risk-derived SL-T and broader resilience specification, but the applicable system requirements and evidence must be separately allocated and demonstrated.
+
+### 5.6. Recovery as re-establishment of a composed state
+
+P4 is not obtained by restoring every subsystem independently to an arbitrarily selected local backup. Recovery creates a new integrated state that must satisfy the required invariants and restore the necessary service behaviour. A restoration can be locally successful while the overall baseline is inconsistent: software, configurations, authority policy, time, data semantics and control mode may no longer correspond to one another.
+
+Define $X_{\mathrm{approved}}$ to contain the jointly acceptable post-recovery states, including the relevant baseline and engineering authorization constraints, and let $\mathsf{Recover}_D(x,x')$ be the admitted recovery relation from the disturbed state $x$ to the verified state $x'$ for disturbance class $D$. A sufficient restoration condition for the invariant component of P4 is that every declared successful recovery transition yields a state in $X_{\mathrm{approved}}$, and that $X_{\mathrm{approved}}$ is contained in the set of valid initial/re-entry states for the operational invariant. Separately, success and bounded recovery time must be demonstrated for the admitted recoverable disturbance classes. A procedure that never declares successful recovery may satisfy the first condition vacuously while failing P4 as a whole.
+
+The practical implication is that recovery tests need to identify the relevant interdependent artifacts: controller and gateway configuration, application versions, protected identity and authorization settings, runtime variables with their allowed semantics, database consistency where relevant, and the conditions required for the physical process to return safely to service. The Owner should define the functions and acceptable recovery objectives; the EPC should demonstrate the actual recoverability of the supplied and integrated system. Neither a backup certificate nor independent restoration of local virtual machines establishes the desired plant-level state without the composition argument.
+
+
+## 6. IEC 62443 and the composition of protection
+
+### 6.1. Why there is no arithmetic of security levels
+
+IEC 62443-3-2:2020 defines requirements for risk assessment in system design, including the delimitation of the system under consideration and its partition into zones and conduits, with a target security level for each relevant scope. IEC 62443-3-3:2013 defines system-level security requirements and enhancements associated with the seven foundational requirements; IEC 62443-4-2:2019 addresses component capabilities.[^appendix-compositional-industrial-cybersecurity-iec32][^appendix-compositional-industrial-cybersecurity-iec33][^appendix-compositional-industrial-cybersecurity-iec42] These distinctions matter precisely because a component capability, an allocated target and an actually demonstrated system property are not interchangeable.
+
+Let $\mathbf{s}(z)=(s_1,\ldots,s_7)$ denote the agreed target for a zone or conduit $z$ across the seven foundational requirements (FRs); let $\mathcal R(z,\mathbf{s})$ be the set of applicable system requirements and enhancements derived for that target and scope. The engineering question is whether each allocated requirement is fulfilled by the integrated system within its applicable conditions, and whether the resulting protection is appropriate to the risk objectives. There is no generally valid function taking only a list of component capability levels as input and returning the achieved security level of every possible composition of those components.
+
+This follows from the earlier counterexamples: two compositions with the same components and the same component labels can have different shared authority relationships, physical resource constraints and failure dependencies. Any function whose input discards information distinguishing the two architectures must return the same result for both. It therefore cannot decide the contrasting system property when that property depends upon the discarded information. This proves an insufficiency of the inputs, not an alternative normative rule for calculating SL-A.
+
+The argument also avoids a mistaken converse. A component that lacks a native function does not necessarily invalidate an entire system-level claim if the relevant system requirement can legitimately be established by the encompassing architecture and compensating arrangement. The applicable requirement, scope, limitations, implementation and dependences must be evaluated according to the agreed normative and engineering criteria; component labels cannot substitute for either the positive or negative conclusion.
+
+### 6.2. Compositional questions across the seven foundational requirements
+
+@tbl-appd-fr-composition provides a review lens for the seven FRs. It does not redefine the normative system requirements; it identifies typical system relationships to examine when allocating and demonstrating them.
+
+| FR | Local contribution | Additional composition question | Illustrative bilateral evidence |
+|---|---|---|---|
+| IAC — Identification and authentication control | Authentication of a local user, service or device | Are identities, trust roots, delegation and lifecycle compatible across the authoritative interfaces and relevant modes? | Governed identity architecture; trust mapping, provisioning and revocation evidence |
+| UC — Use control | Local roles and operation restrictions | Does combined effective authority preserve the plant-level permitted-action and change invariants? | Object- and role-level data contract; administration model, arbitration and integration evidence |
+| SI — System integrity | Authenticated update, local configuration protection or validation | Do runtime interactions, authorized changes and recovery preserve the joint protected configuration and physical/semantic invariants? | Release and change authority register; cross-component compatibility and integrity verification |
+| DC — Data confidentiality | Protected communication or local storage | Can joint observation, endpoint authority and shared services disclose information outside the authorized boundary? | Data and information-flow model, applicable endpoint and key-management evidence |
+| RDF — Restricted data flow | Flow filtering and isolated network segments | Do relevant data, management and other influence relationships satisfy the actual zone/conduit restrictions? | Reconciled topology, rule/flow register, relevant authority and management dependencies |
+| TRE — Timely response to events | Local logging, event detection and alerting | Are the relevant observation-to-response functions complete, actionable and timely under stated dependencies? | Event sources, time and correlation model, operational responsibilities and response validation |
+| RA — Resource availability | Local availability, redundant resources or recovery mechanisms | Do workload, common dependencies, fault containment, service composition and recovery satisfy the required functional observables? | Budget and dependency model, bounded continuity/failover and verified restoration evidence |
+
+: Indicative compositional assurance questions for the seven FRs, to be mapped to the applicable normative SRs and REs for a specific zone or conduit. {#tbl-appd-fr-composition}
+
+Targets and claims may apply at different scopes. An implementation can use different zone-level targets while a global authority or functional proposition crosses those zones. Such a proposition must not vanish at an organizational demarcation. Conversely, specifying a global invariant does not establish that every physical component requires the same security capability or control implementation; requirements should be allocated where their effects are established.
+
+### 6.3. Compensating arrangements as contract substitution
+
+An industrial legacy component may not natively implement a mechanism requested at a system boundary. The EPC or integrator may propose an external wrapper, controlled gateway, independent enforcement or other arrangement. Rather than ask whether the additional equipment resembles the original control, define the required abstract contract $(A_{\mathrm{req}},G_{\mathrm{req}})$ and the contract actually supplied by the composed arrangement $(A_{\mathrm{comp}},G_{\mathrm{comp}})$.
+
+The sufficient replacement condition @eq-appd-refinement gives a way to challenge the proposal: the alternative must be applicable for the required environment, and the guarantee in that environment must imply the required guarantee. The new arrangement may introduce assumptions about completeness of mediation, integrity of its policy, clock behaviour, authority of maintenance, capacity, availability and recovery; those assumptions must be discharged at the appropriate level. Where the norm or contract imposes a specific requirement that cannot legitimately be fulfilled by the alternative, proof of some risk reduction cannot silently convert it into fulfilment.
+
+@fig-appd-compensation distinguishes fulfilment through an alternative design from acceptance of a different residual risk.
+
+```{mermaid}
+%%| label: fig-appd-compensation
+%%| fig-cap: "A compensating arrangement must be evaluated as an integrated contract, including any newly introduced premises. A different guarantee or residual risk requires a separate disposition."
+%%| fig-alt: "The required contract and identified component limitation feed design of an alternative arrangement. New assumptions are assessed and guarantees compared. If both the requirement and composition are satisfied, the arrangement is supported; otherwise redesign or an authorized deviation is considered."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    P[Required system contract] --> D(Design compensating arrangement)
+    L[Known native limitation] --> D
+    D --> A(Evaluate new assumptions and dependencies)
+    A --> Q{Required environment covered?}
+    Q -->|Yes| G(Compare integrated guarantees)
+    Q -->|No or unclear| U[Open obligation]
+    P -.->|criterion| G
+    G --> R{Required property and applicable requirements met?}
+    R -->|Yes| S[Supported alternative]
+    R -->|No or unclear| U
+    U --> C(Revise design or assess permissible deviation)
+    C --> D
+    C --> X[Separate approved disposition if allowed]
+```
+
+This formulation protects both parties. The EPC has an intelligible path to propose alternatives without being forced to purchase a specific brand or architecture when another valid arrangement establishes the requirement. The Owner retains the protection objective and receives evidence of the resulting system, rather than a declaration that responsibility has been shifted to another boundary or that the new mechanism is "equivalent" without defining equivalence.
+
+### 6.4. Historical versus revised assumptions at different risk levels
+
+The formal reasoning applies at every target level; increasing the target does not alter the rules of logical entailment. The difference is in the applicable requirements and the severity, capability, resources, access and coordination conditions admitted in the risk assessment. @tbl-appd-level-context gives illustrative application questions for hypothetical SL 2, SL 3 and SL 4 contexts. These are engineering scenarios, not a normative redefinition or mandatory allocation of architectures to SL levels.
+
+| Context | Illustrative compositional priority | What the revised AI-aware review may need to challenge |
+|---|---|---|
+| SL 2 target for specified scope | Establish complete allocated requirements and enforceable interface contracts; identify material external assumptions | Replace unjustified assumptions about the difficulty of interpreting permitted interfaces with verified semantic and authority constraints |
+| SL 3 target for specified scope | Make system-level authority relations, shared dependencies, timing, recovery and disturbance bounds explicit | Re-evaluate the guarantee model for broader relevant action and coordination classes; verify runtime/change separation and dependency containment |
+| SL 4 target for specified scope | Establish stronger risk-driven composition obligations for high-consequence functions and the stipulated adversary/resource conditions | Challenge shared authority roots and common-cause assumptions, independent enforcement and the credibility of evidence for the broader admitted model |
+
+: Illustrative context-sensitive review priorities, not direct IEC requirement mappings or evidence that these architectures achieve any specific level. {#tbl-appd-level-context}
+
+The review may justify improved controls while retaining the same target, or it may identify an inadequately justified risk-derived target that requires reassessment. There is no automatic conversion from a historical SL 2 to a revised SL 3 merely because AI tools exist. The changed assumption, admitted behaviour and affected proposition must be identified, and the target and required system protection reconsidered through the agreed risk process.
+
+## 7. A bilateral engineering and acceptance instrument
+
+### 7.1. The plant security composition register
+
+The practical instrument derived from the preceding results is a traceable register of composition obligations. A conventional compliance matrix is important but often insufficient to record the assumptions and joint relations that determine the actual proposition. The register supplements the requirement matrix; it does not replace it.
+
+For each material plant-level claim, the register should contain the applicable scope and normative/contractual references, the system model and relevant observables, the local technical contracts, the composition rules used, the environmental and interface premises, the evidence supporting each, the outstanding incompatibilities and the operating/revalidation obligations. @tbl-appd-register is an example entry referring to P3 and the hypothetical six-cell allocation.
+
+| Field | Illustrative register entry |
+|---|---|
+| Composition ID | D-P3-001 |
+| Required property | Hypothetical residual nominal cellular capability of at least 60 MW following the stipulated loss of one isolation cohort |
+| Scope | Six 15 MW cells, cohort services, relevant shared support, admitted operating and degraded modes |
+| Observation and limits | Defined cell service eligibility and capacity; not net grid export or stored-energy endurance |
+| Technical contracts | K04–K06, K07, K09 and K10, with related Owner premises |
+| Composition rule | Eligible cell contributions; explicit AND/OR dependency model; residual capacity under the named disturbance class |
+| Necessary assumptions | Cohorts independent for the specified disturbance; unaffected cells remain eligible; relevant common services and grid/process premises hold |
+| EPC evidence | As-built allocation of services and dependencies, defined switchover and degraded behaviours, controlled functional assessment |
+| Owner inputs | Required disturbance set, minimum functional observable and eligible operating conditions, third-party and Owner-controlled service premises |
+| Joint proof obligation | All admitted single-cohort disturbance states meet the stated capacity/continuity criterion; evaluate common service separately |
+| Present status | Undetermined until the actual architecture, dependency assumptions and functional evidence are reviewed |
+| Alternative or deviation | Compare resulting protection and loss for the defined scope; separate authorization of departures if permitted |
+| Invalidation triggers | Relevant common dependency, cell allocation, control/management authority, software baseline or threat/disturbance model changes |
+
+: Example security composition register entry for a hypothetical containment claim. Actual acceptance values and responsibilities must be agreed in the contract. {#tbl-appd-register}
+
+### 7.2. A finite design-review procedure
+
+The Owner and EPC should use the same claim identifiers and release baseline, while retaining responsibility for the evidence and decisions allocated to them. The following process is proposed for major security propositions.
+
+1. **Define the plant property.** Identify the function, scope, threat/disturbance model, horizon, allowable modes, accepted observable and consequence of failure.
+2. **Decompose the claim.** Identify local technical guarantees and cross-component relations necessary for the property, including properties not governed solely by software, such as power constraints and physical protection.
+3. **Map interfaces and dependencies.** Characterize communication, authority, resource, time, lifecycle, recovery and environmental relationships. Reconcile system boundaries with contractual demarcations.
+4. **Discharge assumptions.** For each required premise, identify its provider and evidence. Use an ordered proof where appropriate; treat cycles using a sound joint argument. Record unsupported or inconsistent premises rather than treating them as established.
+5. **Establish compatibility and progress.** Verify that legitimate behaviour is feasible under the composed assumptions, with consistent semantics, scheduling, workload, failure, feedback and recovery conditions.
+6. **Establish property preservation.** Use a valid proof, validated model, approved empirical assessment or combination appropriate to the claim. Show which transition/interaction classes the evidence covers and which remain uncertain.
+7. **Reconcile the as-built installation.** Verify the relevant versions, actual configuration, integration and environment against the model; establish that the abstractions used in the proof or assessment apply.
+8. **Record technical status and contractual disposition separately.** Supported, refuted and undetermined claims receive different engineering dispositions. Any permissible approved deviation is recorded as such; it is not indistinguishable from evidence of fulfilment.
+9. **Maintain the argument.** Establish the change and threat-model triggers, operational responsibilities, evidence retention and affected claims requiring re-evaluation.
+
+@fig-appd-review-workflow captures the important feedback loops. A test failure may require redesign, an inapplicable factory result may require new integration evidence, and a missing Owner premise may require clarification or a change to the allocated design. The iterative process must be sufficiently bounded that the EPC can establish closure and the Owner can distinguish residual uncertainty from supported assurance.
+
+```{mermaid}
+%%| label: fig-appd-review-workflow
+%%| fig-cap: "A bilateral composition review establishes both requirement allocation and the conditions making local guarantees applicable to the as-built system."
+%%| fig-alt: "The plant proposition drives decomposition into contracts and dependency modelling. Owner premises and EPC evidence feed assumption closure and the joint guarantee argument. Incompatible conditions return to design review. Supported arguments undergo baseline reconciliation and a separate acceptance decision."
+%%| fig-align: center
+%%{init: {"theme": "neo", "look": "handDrawn", "layout": "elk"}}%%
+flowchart TD
+    P[Plant property and acceptance criterion] --> C(Decompose into contracts and relations)
+    C --> D(Model and reconcile dependencies)
+    O[(Owner premises and interface evidence)] --> A(Evaluate closure and compatibility)
+    E[(EPC design and implementation evidence)] --> A
+    D --> A
+    A --> Q{Assumptions discharged and operation realizable?}
+    Q -->|Yes| G(Evaluate joint guarantee)
+    Q -->|No or unclear| R(Resolve interfaces, evidence or design)
+    G --> T{Required plant property demonstrated?}
+    T -->|Yes| B(Reconcile accepted as-built baseline)
+    T -->|No or unclear| R
+    R --> C
+    B --> V{Evidence still applicable?}
+    V -->|Yes| AC[Technical disposition for acceptance]
+    V -->|No| R
+    R -->|If permitted| X[Separate deviation decision]
+    H[Lifecycle and revised threat-model triggers] -.->|require review| B
+```
+
+### 7.3. From an engineering model to independently reviewable evidence
+
+The mathematical relations established in this appendix are deductions from stated premises. The premises are engineering and empirical obligations, rather than conclusions conferred by notation. For example, an assume–guarantee proof of authority separation is only as sound for the installation as the authority model, relevant transition inventory and evidence of enforcement. A conservative disturbance closure is useful only if the propagation abstraction covers the dependencies relevant to the function. An allocation proof is only appropriate if the quantities refer to the simultaneously effective plant state, including the stipulated measurement and dynamic bounds.
+
+For a real EPC, evidence can be proportionately combined: as-designed and as-built models, independent reconciliation, baseline and configuration observations, controlled component assessments, approved interface and end-to-end behavior tests, formal verification where an adequate model is available, and operational procedures for conditions that cannot be assessed safely on a live installation. The finite-test limitations demonstrated in Appendix B remain relevant. No mathematical expression or diagram removes the need to establish that the real plant is represented adequately.
+
+The contractor should not be required to furnish an unbounded proof that no conceivable attack can ever succeed. It should furnish the agreed design, bounded guarantee and evidence for the relevant propositions under the admitted conditions. The Owner should not treat an unowned assumption as proof of nonconformity without identifying the actual contractual obligation, but neither should it accept a plant guarantee merely because its components are individually certified. Security acceptance should identify what has been demonstrated, what remains conditional, and which party or risk authority accepts any remaining obligations and uncertainty.
+
+NIST SP 800-160 Volume 2 Revision 1 discusses cyber resiliency engineering in terms of anticipating, withstanding, recovering from and adapting to adverse conditions.[^appendix-compositional-industrial-cybersecurity-nist160v2] The compositional method gives these objectives an operational object: each must refer to a particular function and admitted class of disturbing conditions, supported by explicit contracts rather than equipment counts or nominal capability levels.
+
+## 8. Conclusion
+
+The compositional problem of industrial cybersecurity starts with a simple observation: a component's security guarantee is a statement about its behaviour in a defined environment, whereas the system is the environment created by the joint behaviour of many components, together with the external and physical context. A certificate, access policy, interface specification, redundancy configuration or supplier declaration can contribute valid information about part of that composition. None establishes the whole without the argument that connects the local property to the global target.
+
+The constructive results in this appendix show that such an argument can be engineered. Local trace guarantees can be lifted to a common system model; explicit environmental and interface premises can be discharged; ordered assumption dependencies can support an inductive proof; cyclic interactions can be addressed through joint invariant preservation; monotone dependency abstractions can bound a stipulated disturbance scope; and the effect of an enlarged adversary model on reachability can be reasoned about without asserting unsupported attack probabilities. Separate obligations are required for progress, timing, confidentiality across correlated observations and trustworthy recovery.
+
+Industrial EPC projects should therefore treat the security composition register, interface data and authority contracts, dependency model and integrated proof or evidence argument as deliverables of the engineered installation. The approach is bilateral: neither the Owner's policy nor the contractor's component guarantees are a sufficient basis for the integrated conclusion without the other required premises. The resulting discipline makes security requirements more objective and alternative designs more assessable.
+
+The relevance of AI agents is that a premise once believed secure because it depended on scarce expertise may no longer be valid. A demonstrated constraint whose truth does not depend on that scarcity can remain valid. The distinction permits targeted redesign rather than indiscriminate escalation of security-level labels.
+
+The next appendix will consider the same system as a changing object: how security arguments, evidence, threat models, dependencies and contractual responsibilities age over time, and why an installation that once satisfied its protection claims can become inadequately assured without the physical replacement of a single device.
+
+[^appendix-compositional-industrial-cybersecurity-nist160]: Ross, R., Winstead, M., and McEvilley, M. (2022). *Engineering Trustworthy Secure Systems*. NIST SP 800-160 Volume 1 Revision 1. [Official publication](https://csrc.nist.gov/pubs/sp/800/160/v1/r1/final).
+
+[^appendix-compositional-industrial-cybersecurity-nist82]: Stouffer, K., et al. (2023). *Guide to Operational Technology (OT) Security*. NIST SP 800-82 Revision 3. [Official publication](https://csrc.nist.gov/pubs/sp/800/82/r3/final). This appendix uses the published revision consistent with the earlier appendices.
+
+[^appendix-compositional-industrial-cybersecurity-contracts]: Benveniste, A., et al. (2018). *Contracts for System Design*. Foundations and Trends in Electronic Design Automation, volume 12, issues 2–3. [Publisher page](https://www.emerald.com/fteda/article-abstract/12/2-3/124/1320867/Contracts-for-System-Design?redirectedFrom=PDF). The assume–guarantee proof rules stated in this appendix are simplified sufficient conditions derived in the text, not claims to reproduce the full contract algebra of the cited work.
+
+[^appendix-compositional-industrial-cybersecurity-interface]: de Alfaro, L., and Henzinger, T. A. (2001). Interface automata. Proceedings of the 8th European Software Engineering Conference, pp. 109–120. [Institutional publication record](https://research-explorer.ista.ac.at/record/4622).
+
+[^appendix-compositional-industrial-cybersecurity-power-model]: Original analytic illustration of local versus aggregate inequalities with hypothetical capacities. The simplified static model is not based on a specific plant or a measured dataset.
+
+[^appendix-compositional-industrial-cybersecurity-hyperproperties]: Clarkson, M. R., and Schneider, F. B. (2008). *Hyperproperties*. Cornell University technical report. [Institutional repository](https://ecommons.cornell.edu/entities/publication/f161e450-990d-4f74-8dc1-53255e069857). The bit example is an elementary original illustration of the joint-disclosure problem.
+
+[^appendix-compositional-industrial-cybersecurity-liveness]: Alpern, B., and Schneider, F. B. (1985). Defining liveness. *Information Processing Letters*, 21(4), 181–185. [DOI](https://doi.org/10.1016/0020-0190(85)90056-0).
+
+[^appendix-compositional-industrial-cybersecurity-cell-model]: Deterministic calculations derived from @eq-appd-capacity using four hypothetical equal-cohort partitions of six 15 MW cells. The scenario assumptions and common-service comparison are explicitly stipulated; no field failure probabilities or operational BESS measurements are used.
+
+[^appendix-compositional-industrial-cybersecurity-iec32]: IEC 62443-3-2:2020, *Security for industrial automation and control systems — Part 3-2: Security risk assessment for system design*. [Official standard catalogue](https://webstore.iec.ch/en/publication/30727).
+
+[^appendix-compositional-industrial-cybersecurity-iec33]: IEC 62443-3-3:2013, *Industrial communication networks — Network and system security — Part 3-3: System security requirements and security levels*. [Official standard catalogue](https://webstore.iec.ch/en/publication/7033). This edition is consistent with the normative basis of the earlier appendices.
+
+[^appendix-compositional-industrial-cybersecurity-iec42]: IEC 62443-4-2:2019, *Security for industrial automation and control systems — Part 4-2: Technical security requirements for IACS components*. [Official standard catalogue](https://webstore.iec.ch/en/publication/34421). The FR review lens and target-context examples are original engineering recommendations, not normative SR/RE mappings.
+
+[^appendix-compositional-industrial-cybersecurity-nist160v2]: Ross, R., et al. (2021). *Developing Cyber-Resilient Systems: A Systems Security Engineering Approach*. NIST SP 800-160 Volume 2 Revision 1. [Official publication](https://csrc.nist.gov/pubs/sp/800/160/v2/r1/final).
+
